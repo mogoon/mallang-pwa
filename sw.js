@@ -1,6 +1,6 @@
 // 말랑이 꾹꾹 서비스 워커: 한 번 열면 오프라인에서도 실행됩니다.
 // 게임을 고쳐서 다시 올릴 때는 아래 버전 숫자를 올려 주세요.
-const CACHE = 'mallang-v1';
+const CACHE = 'mallang-v2';
 const CORE = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png'];
 
 self.addEventListener('install', e => {
