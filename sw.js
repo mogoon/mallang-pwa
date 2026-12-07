@@ -1,14 +1,35 @@
 // 말랑이 꾹꾹 서비스 워커: 한 번 열면 오프라인에서도 실행됩니다.
-// 게임을 고쳐서 다시 올릴 때는 아래 버전 숫자를 올려 주세요.
-const CACHE = 'mallang-v2';
+// 게임을 고쳐서 다시 올릴 때는 VERSION 숫자를 1 올리고, NOTES에 바뀐 점을 적어 주세요.
+// 설치된 앱은 새 버전을 받으면 "새 버전이 나왔어요" 알림을 띄웁니다.
+const VERSION = 3;
+const NOTES = '버전 표시와 업데이트 알림이 생겼어요';
+
+const CACHE = 'mallang-v' + VERSION;
 const CORE = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png'];
+// 업데이트 알림이 없던 예전 버전(v1, v2)에서 올라올 때는 바로 교체합니다.
+const LEGACY = ['mallang-v1', 'mallang-v2'];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting()));
+  e.waitUntil(
+    caches.open(CACHE)
+      // 브라우저 캐시를 건너뛰고 서버에서 새 파일을 받아 둡니다.
+      .then(c => c.addAll(CORE.map(u => new Request(u, { cache: 'reload' }))))
+      .then(() => caches.keys())
+      .then(ks => { if (ks.some(k => LEGACY.includes(k))) return self.skipWaiting(); })
+  );
 });
+
+// 같은 주소의 다른 앱 저장소는 건드리지 않고, 말랑이의 예전 저장소만 지웁니다.
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('mallang-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
+
+self.addEventListener('message', e => {
+  const d = e.data || {};
+  if (d.type === 'version' && e.ports[0]) e.ports[0].postMessage({ version: VERSION, notes: NOTES });
+  if (d.type === 'update') self.skipWaiting();
+});
+
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
   e.respondWith(

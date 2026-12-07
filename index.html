@@ -388,8 +388,68 @@ if(window.ResizeObserver)new ResizeObserver(fit).observe(main);else window.addEv
 fit();ui();chips();requestAnimationFrame(loop);
 })();
 </script>
+<style>
+/* 버전 표시와 업데이트 알림 */
+#ver{background:none;border:0;padding:2px 4px;font-size:12px;color:var(--soft);font-variant-numeric:tabular-nums;align-self:flex-end;margin-left:-10px}
+#ver:empty{display:none}
+#upd{position:fixed;left:50%;bottom:calc(78px + env(safe-area-inset-bottom));transform:translate(-50%,20px);opacity:0;pointer-events:none;transition:opacity .3s,transform .3s;
+ display:flex;align-items:center;gap:10px;background:var(--panel);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border:1.5px solid var(--accent);border-radius:18px;padding:9px 10px 9px 16px;
+ box-shadow:0 6px 20px #0002;max-width:calc(100% - 24px);font-size:14px;z-index:10}
+#upd.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+#upd b{font-family:var(--display);font-weight:400;font-size:16px;display:block}
+#upd span{color:var(--soft)}
+#upd button{flex:none;border:0;border-radius:999px;padding:7px 14px;background:var(--accent);color:#fff;font-family:var(--display);font-size:15px}
+#upd button.x{background:none;color:var(--soft);padding:7px 8px}
+</style>
+<div id="upd" role="status" aria-live="polite"></div>
 <script>
-if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})})}
+(function(){
+  if(!('serviceWorker' in navigator))return;
+  var sw=navigator.serviceWorker,upd=document.getElementById('upd'),ver=document.createElement('button'),reg=null,hideT=0,reloading=false;
+  ver.id='ver';ver.type='button';ver.title='업데이트 확인';
+  document.querySelector('header h1').after(ver);
+
+  function ask(w){return new Promise(function(ok){
+    if(!w)return ok(null);var ch=new MessageChannel();ch.port1.onmessage=function(e){ok(e.data)};
+    w.postMessage({type:'version'},[ch.port2]);setTimeout(function(){ok(null)},1500);
+  })}
+  function esc(s){return String(s||'').replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+  function show(html,ms){upd.innerHTML=html;upd.classList.add('on');clearTimeout(hideT);if(ms)hideT=setTimeout(hide,ms);
+    var x=upd.querySelector('.x');if(x)x.onclick=hide;}
+  function hide(){upd.classList.remove('on')}
+  function mine(){ask(sw.controller).then(function(v){if(v)ver.textContent='v'+v.version})}
+
+  function offer(w){ask(w).then(function(v){
+    show('<div><b>새 버전이 나왔어요'+(v?' (v'+v.version+')':'')+'</b>'+(v&&v.notes?'<span>'+esc(v.notes)+'</span>':'')+'</div>'+
+      '<button type="button" class="go">업데이트</button><button type="button" class="x" aria-label="나중에">✕</button>');
+    upd.querySelector('.go').onclick=function(){this.disabled=true;this.textContent='바꾸는 중…';
+      try{sessionStorage.setItem('mallang-updated','1')}catch(e){}w.postMessage({type:'update'})};
+  })}
+  function watch(w){w.addEventListener('statechange',function(){if(w.state==='installed'&&sw.controller)offer(w)})}
+
+  var hadCtl=!!sw.controller;
+  // 처음 설치할 때는 새로고침하지 않고, 업데이트로 바뀔 때만 새로고침합니다.
+  sw.addEventListener('controllerchange',function(){if(!hadCtl){hadCtl=true;mine();return}if(reloading)return;reloading=true;location.reload()});
+  window.addEventListener('load',function(){
+    sw.register('sw.js',{updateViaCache:'none'}).then(function(r){
+      reg=r;mine();
+      if(r.waiting&&sw.controller)offer(r.waiting);
+      if(r.installing)watch(r.installing);
+      r.addEventListener('updatefound',function(){watch(r.installing)});
+      try{if(sessionStorage.getItem('mallang-updated')){sessionStorage.removeItem('mallang-updated');
+        ask(sw.controller).then(function(v){if(v)show('<div><b>업데이트 완료! 지금 v'+v.version+'</b>'+(v.notes?'<span>'+esc(v.notes)+'</span>':'')+'</div><button type="button" class="x" aria-label="닫기">✕</button>',5000)})}}catch(e){}
+    }).catch(function(){});
+  });
+  // 앱으로 돌아올 때마다 새 버전이 있는지 확인합니다.
+  document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible'&&reg)reg.update().catch(function(){})});
+  // 버전 글자를 누르면 바로 확인합니다.
+  ver.addEventListener('click',function(){if(!reg)return;
+    show('<div><b>업데이트 확인 중…</b></div>');
+    reg.update().then(function(){setTimeout(function(){
+      if(reg.waiting)offer(reg.waiting);else if(!reg.installing)show('<div><b>최신 버전이에요</b><span>'+ver.textContent+'</span></div>',2500);
+    },600)}).catch(function(){show('<div><b>인터넷에 연결되면 확인할 수 있어요</b></div>',2500)});
+  });
+})();
 </script>
 </body>
 </html>
