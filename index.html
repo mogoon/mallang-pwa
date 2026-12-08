@@ -87,6 +87,8 @@ const SKINS=[
  {id:'mochi',name:'찹쌀떡',lv:1,stops:[[0,'#fffaf5'],[1,'#ffd7c4']],line:'#e3a089',shape:t=>1},
  {id:'stone',name:'돌멩이',lv:1,stops:[[0,'#dedbd6'],[1,'#99948f']],line:'#625e5a',speck:true,
   shape:t=>1+.09*Math.cos(2*t+.6)+.06*Math.cos(3*t+1.9)+.035*Math.cos(5*t+.4)},
+ {id:'wax',name:'왁뿌볼',lv:1,stops:[[0,'#f6ffe6'],[.5,'#cdf29c'],[1,'#8ccf63']],line:'#5d9e45',shape:t=>1,wax:true,
+  words:['바삭','뽀각','와사삭','뿌직','빠각','바스락']},
  {id:'peach',name:'복숭아',lv:2,stops:[[0,'#ffe0d6'],[1,'#ff97a4']],line:'#dd6577',shape:t=>1+bump(t,TOP,.35,.2),leaf:true},
  {id:'pudding',name:'푸딩',lv:3,stops:[[0,'#a85f1c'],[.24,'#c47a2a'],[.3,'#ffe28a'],[1,'#ffc94f']],line:'#b07a1c',
   shape:t=>.95/Math.pow(Math.pow(Math.abs(Math.cos(t)),4)+Math.pow(Math.abs(Math.sin(t)),4),.25)},
@@ -170,7 +172,10 @@ const snd={
   boing(){burst(1300,280,.24,.07,.8,'lowpass')},
   rock(v){tone(620,190,.05,Math.min(.16,.04+v*.01),'triangle');tone(120,60,.08,Math.min(.14,.03+v*.008))},
   thud(v){tone(120,50,.12,Math.min(.18,.05+v*.012));burst(520,150,.1,Math.min(.12,v*.01),.8,'lowpass')},
-  level(){[523,659,784,1047].forEach((f,i)=>tone(f,f,.14,.09,'triangle',i*.09))}
+  level(){[523,659,784,1047].forEach((f,i)=>tone(f,f,.14,.09,'triangle',i*.09))},
+  /* 왁스 껍질이 깨지는 바삭 소리: 아주 짧은 높은 잡음을 여러 번 흩뿌립니다 */
+  crunch(n,v){for(let i=0;i<n;i++){const f=2400+Math.random()*4200;burst(f,f*.6,.006+Math.random()*.014,v*(.45+Math.random()*.55),2.5,'bandpass',Math.random()*.08)}
+    tone(900+Math.random()*500,400,.012,v*.25,'square')}
 };
 function blip(){snd.blip()}
 $('snd').addEventListener('click',()=>{S.sound=!S.sound;S.soundSet=true;save();ui();snd.blip()});
@@ -178,6 +183,7 @@ $('snd').addEventListener('click',()=>{S.sound=!S.sound;S.soundSet=true;save();u
 /* ---------- 말랑이 몸 ---------- */
 let W=300,H=300,R=80,A0=1,pts=[],skin=SKINS[0];
 let cx=0,cy=0,ang=0,deform=0,prevDef=0,grab=false,ptr={x:0,y:0},pid=null;
+let cracks=[],flakes=[],lastCrack=0,lastSplit=0;
 let stones=[],held=null,stoneHit=0,lastRock=0,impact=0,lastThud=0,floats=[],sparks=[],lastWord=0,armed=true,touched=false,ink='#4a3540';
 const KS=.06,KN=.25,KP=.02,G=.38,DAMP=.94,KG=.25;
 
@@ -189,7 +195,7 @@ function reset(){
   mx/=N;my/=N;A0=0;
   pts.forEach(p=>{p.ox-=mx;p.oy-=my;p.x=W/2+p.ox;p.y=H*.38+p.oy;p.vx=0;p.vy=0;p.dx=0;p.dy=0;p.w=0;p.gx=0;p.gy=0});
   for(let i=0;i<N;i++){const p=pts[i],q=pts[(i+1)%N];A0+=p.ox*q.oy-q.ox*p.oy}
-  A0/=2;cx=W/2;cy=H*.38;ang=0;grab=false;held=null;
+  A0/=2;cx=W/2;cy=H*.38;ang=0;grab=false;held=null;cracks=[];flakes=[];
   makeStones();
 }
 function makeStones(){
@@ -199,6 +205,23 @@ function makeStones(){
 }
 function inside(x,y){
   let c=false;for(let i=0,j=N-1;i<N;j=i++){const p=pts[i],q=pts[j];if((p.y>y)!==(q.y>y)&&x<(q.x-p.x)*(y-p.y)/(q.y-p.y)+p.x)c=!c}return c;
+}
+/* 왁뿌볼: 누른 자리 근처에 금이 가고, 왁스 부스러기가 떨어집니다. 금은 몸에 붙어 같이 움직입니다 */
+function addCrack(px,py){
+  const c=Math.cos(ang),sn=Math.sin(ang);let lx,ly;
+  if(px!=null){const dx=px-cx,dy=py-cy;lx=(dx*c+dy*sn)/R;ly=(-dx*sn+dy*c)/R}else{const t=Math.random()*6.283,r=Math.random()*.8;lx=Math.cos(t)*r;ly=Math.sin(t)*r}
+  const d=Math.hypot(lx,ly);if(d>.8){lx*=.8/d;ly*=.8/d}
+  lx+=(Math.random()-.5)*.3;ly+=(Math.random()-.5)*.3;
+  const line=[[lx,ly]];let a=Math.random()*6.283,x=lx,y=ly;
+  for(let i=0,n=3+(Math.random()*3|0);i<n;i++){a+=(Math.random()-.5)*1.3;const l=.05+Math.random()*.08;x+=Math.cos(a)*l;y+=Math.sin(a)*l;line.push([x,y])}
+  const br=line.length>3?{at:1+(Math.random()*(line.length-2)|0),a:a+(Math.random()<.5?1:-1)*(.7+Math.random()*.6),l:.05+Math.random()*.06}:null;
+  cracks.push({p:line,br:br,w:.7+Math.random()*.8,t:0});if(cracks.length>24)cracks.shift();
+}
+function addFlake(px,py){
+  const t=Math.random()*6.283;
+  flakes.push({x:px!=null?px:cx+Math.cos(t)*R*.8,y:py!=null?py:cy+Math.sin(t)*R*.8,vx:(Math.random()-.5)*3,vy:-1-Math.random()*2.5,
+    r:2+Math.random()*3.5,a:Math.random()*6.283,va:(Math.random()-.5)*.3,t:0});
+  if(flakes.length>60)flakes.shift();
 }
 function stoneStep(){
   const fl=H-14;
@@ -285,9 +308,16 @@ function scoreTick(now){
   if(sh>4&&now-lastRock>160){lastRock=now;snd.rock(sh)}
   if(hit>7&&now-lastThud>220){lastThud=now;snd.thud(hit)}
   if(dd>.002){S.gauge+=dd*60}
+  if(skin.wax&&dd>.0015&&now-lastCrack>45){
+    lastCrack=now;snd.crunch(1+Math.min(5,dd*500|0),Math.min(.24,.07+dd*22));
+    const px=grab?ptr.x:null,py=grab?ptr.y:null;
+    if(now-lastSplit>140&&Math.random()<.25+dd*15){lastSplit=now;addCrack(px,py)}
+    if(Math.random()<.12+dd*10)addFlake(px,py);
+  }
   if(deform>.12&&armed&&now-lastWord>380){
     armed=false;lastWord=now;S.count++;S.gauge+=4;
-    floats.push({x:cx+(Math.random()-.5)*R,y:cy-R*1.1,t:0,w:WORDS[Math.floor(Math.random()*WORDS.length)]});
+    const ws=skin.words||WORDS;
+    floats.push({x:cx+(Math.random()-.5)*R,y:cy-R*1.1,t:0,w:ws[Math.floor(Math.random()*ws.length)]});
     blip();
   }
   if(deform<.08)armed=true;
@@ -324,6 +354,27 @@ function draw(now){
   ctx.save();ctx.clip();
   ctx.translate(cx,cy);ctx.rotate(ang);
   ctx.fillStyle='rgba(255,255,255,.55)';ctx.beginPath();ctx.ellipse(-R*.38,-R*.5,R*.2,R*.1,-.6,0,6.283);ctx.fill();
+  if(skin.wax){
+    /* 반질반질한 왁스 광택 */
+    ctx.fillStyle='rgba(255,255,255,.35)';ctx.beginPath();ctx.ellipse(R*.42,R*.45,R*.16,R*.06,-.7,0,6.283);ctx.fill();
+    ctx.strokeStyle='rgba(255,255,255,.45)';ctx.lineWidth=R*.035;ctx.lineCap='round';ctx.beginPath();ctx.arc(0,0,R*.78,3.6,4.4);ctx.stroke();
+    /* 금: 아래쪽 그림자 선 위에 밝은 선을 겹쳐서 갈라진 틈처럼 보이게 */
+    ctx.lineJoin='round';
+    /* 금은 5초쯤 남았다가 천천히 아물어요 */
+    cracks=cracks.filter(k=>k.t<480);
+    for(const k of cracks){
+      k.t++;const pop=Math.min(1,k.t/6,(480-k.t)/180);
+      for(const pass of[0,1]){
+        ctx.strokeStyle=pass?'rgba(255,255,255,'+(.85*pop)+')':'rgba(60,110,40,'+(.45*pop)+')';
+        ctx.lineWidth=(pass?1.4:2.4)*k.w*Math.max(1,R/90);
+        const o=pass?0:1.2;
+        ctx.beginPath();ctx.moveTo(k.p[0][0]*R+o,k.p[0][1]*R+o);
+        for(let i=1;i<k.p.length;i++)ctx.lineTo(k.p[i][0]*R+o,k.p[i][1]*R+o);
+        if(k.br){const q=k.p[k.br.at];ctx.moveTo(q[0]*R+o,q[1]*R+o);ctx.lineTo((q[0]+Math.cos(k.br.a)*k.br.l)*R+o,(q[1]+Math.sin(k.br.a)*k.br.l)*R+o)}
+        ctx.stroke();
+      }
+    }
+  }
   if(skin.speck){ctx.fillStyle='rgba(70,64,60,.4)';for(let j=0;j<9;j++){const t=j*2.4+.5,rr=R*(.35+.07*(j%6));ctx.beginPath();ctx.arc(Math.cos(t)*rr,Math.sin(t)*rr*.9+R*.25,R*(.03+.012*(j%3)),0,6.283);ctx.fill()}}
   ctx.restore();
   bodyPath();ctx.lineWidth=3;ctx.lineJoin='round';ctx.strokeStyle=skin.line;ctx.stroke();
@@ -348,6 +399,20 @@ function draw(now){
 
   drawStones();
 
+  /* 왁스 부스러기 */
+  const fl2=H-14;
+  flakes=flakes.filter(f=>f.t<140);
+  for(const f of flakes){
+    f.t++;f.vy+=.22;f.x+=f.vx;f.y+=f.vy;f.a+=f.va;
+    if(f.y>fl2-f.r*.4){f.y=fl2-f.r*.4;f.vy*=-.25;f.vx*=.6;f.va*=.5}
+    ctx.globalAlpha=Math.min(1,(140-f.t)/30);
+    ctx.save();ctx.translate(f.x,f.y);ctx.rotate(f.a);
+    ctx.fillStyle='#e9fbcf';ctx.strokeStyle=skin.line;ctx.lineWidth=1;
+    ctx.beginPath();ctx.moveTo(-f.r,-f.r*.4);ctx.lineTo(f.r*.7,-f.r*.6);ctx.lineTo(f.r,f.r*.3);ctx.lineTo(-f.r*.3,f.r*.6);ctx.closePath();ctx.fill();ctx.stroke();
+    ctx.restore();
+  }
+  ctx.globalAlpha=1;
+
   /* 반짝이와 말풍선 글자 */
   sparks=sparks.filter(p=>p.t<60);
   for(const p of sparks){p.t++;p.x+=p.vx;p.y+=p.vy;p.vy+=.25;ctx.globalAlpha=1-p.t/60;ctx.fillStyle=p.c;ctx.strokeStyle=skin.line;ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(p.x,p.y,6,0,6.283);ctx.fill();ctx.stroke()}
@@ -370,7 +435,7 @@ cv.addEventListener('pointerdown',e=>{
   grab=true;pid=e.pointerId;try{cv.setPointerCapture(pid)}catch(_){}
   cv.classList.add('grabbing');
   if(!touched){touched=true;$('hint').style.opacity=0}
-  snd.grab();
+  if(skin.wax){snd.crunch(7,.22);addCrack(p.x,p.y);for(let i=0;i<2;i++)addFlake(p.x,p.y)}else snd.grab();
   for(const q of pts){
     const d=Math.hypot(q.x-p.x,q.y-p.y);q.w=Math.exp(-Math.pow(d/(R*.7),2));q.gx=q.x-p.x;q.gy=q.y-p.y;
     const l=Math.hypot(cx-q.x,cy-q.y)||1;q.vx+=(cx-q.x)/l*7*q.w;q.vy+=(cy-q.y)/l*7*q.w;
