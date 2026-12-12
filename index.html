@@ -187,7 +187,26 @@ function blip(){snd.blip()}
    그래서 아주 짧은 "틱" 소리 조각을 미리 만들어 두고, 주무르는 빠르기만큼
    무작위 순간에 흩뿌립니다. 대부분은 작은 틱이고, 가끔 크게 "빠각" 하는 조각이 섞입니다. */
 let waxG={},waxBus=null;
+/* 돌크런치 진짜 소리: 직접 녹음한 돌크런치에서 "와그작" 조각 44개를 잘라 sounds/rockcrunch.wav 하나에 이어 붙였어요.
+   조각마다 5120샘플(32kHz, 0.16초)이고 사이에 320샘플씩 빈칸이 있어요. 1이면 크게 깨지는 조각이에요. */
+const ROCK_REAL={file:'sounds/rockcrunch.wav',len:5120,step:5440,big:'11001100011001100000100000001000100000010010',
+  peak:[1.0,0.99,0.81,0.97,1.0,0.98,0.97,0.96,0.77,0.99,0.99,0.84,0.98,1,0.99,0.83,0.59,0.94,0.98,0.34,0.99,0.96,0.79,0.96,0.98,0.48,0.61,0.97,1,0.97,0.97,0.98,0.99,0.72,0.97,0.98,0.69,0.97,0.98,1,0.89,0.94,0.99,0.98]};
+let rockLoading=false;
+function loadRockReal(a){
+  if(rockLoading)return;rockLoading=true;
+  fetch(ROCK_REAL.file).then(r=>r.arrayBuffer()).then(b=>new Promise((ok,no)=>{const p=a.decodeAudioData(b,ok,no);if(p&&p.then)p.then(ok,no)}))
+  .then(buf=>{
+    const G={tick:[],snap:[],real:true},src=buf.getChannelData(0),k=buf.sampleRate/32000;
+    for(let i=0;i<ROCK_REAL.big.length;i++){
+      const st=Math.round(i*ROCK_REAL.step*k),n=Math.round(ROCK_REAL.len*k),g=a.createBuffer(1,n,buf.sampleRate);
+      g.getChannelData(0).set(src.subarray(st,st+n));g.peak=ROCK_REAL.peak[i];
+      (ROCK_REAL.big[i]==='1'?G.snap:G.tick).push(g);
+    }
+    ensureBus(a);waxG.rock=G;
+  }).catch(()=>{rockLoading=false});
+}
 function waxGrains(a,kind){
+  if(kind==='rock'&&!(waxG.rock&&waxG.rock.real)){loadRockReal(a);if(waxG.rockSynth){ensureBus(a);return waxG.rockSynth}}
   if(waxG[kind])return waxG[kind];
   const sr=a.sampleRate;
   function grain(dur,f,Q,decay,hp){
@@ -214,26 +233,30 @@ function waxGrains(a,kind){
     for(let i=0;i<24;i++)G.tick.push(grain(.012,2600+Math.random()*5200,1.2+Math.random()*2.5,.0006+Math.random()*.0022,1800));
     for(let i=0;i<8;i++)G.snap.push(grain(.05,1300+Math.random()*2000,.8+Math.random()*1.2,.003+Math.random()*.007,450));
   }
-  waxG[kind]=G;
+  if(kind==='rock')waxG.rockSynth=G;else waxG[kind]=G;
+  ensureBus(a);
+  return G;
+}
+function ensureBus(a){
   if(!waxBus)try{waxBus=a.createDynamicsCompressor();waxBus.threshold.value=-16;waxBus.knee.value=6;waxBus.ratio.value=5;
     waxBus.attack.value=.001;waxBus.release.value=.08;
     const out=a.createGain();out.gain.value=1.4;waxBus.connect(out).connect(a.destination)}catch(e){waxBus=a.destination}
-  return G;
 }
 /* rate: 1초에 몇 번, level: 크기(0~1), dt: 이번에 채울 시간(초), fresh: 껍질이 얼마나 성한지(0~1). 크게 깨진 횟수를 돌려줍니다 */
 function waxCrackle(rate,level,dt,fresh){
   const a=audio();if(!a)return 0;
   const kind=skin.grain||'wax',rock=kind==='rock';
   let G;try{G=waxGrains(a,kind)}catch(e){return 0}
-  rate=Math.min(320,rate);
+  /* 녹음 조각은 한 조각에 와그작이 여러 번 들어 있어서 훨씬 드물게 틀어요 */
+  rate=G.real?Math.min(38,2+rate*.12):Math.min(320,rate);
   const t0=a.currentTime+.012;let t=0,snaps=0;
   for(let guard=0;guard<40;guard++){
     t+=-Math.log(1-Math.random())/rate;if(t>dt)break;
     const u=Math.random(),snap=u>.6&&Math.random()<(.04+.16*fresh)*(rock?1.8:1);
-    const amp=level*(snap?.7+.3*u:.06+.94*Math.pow(u,3.2));
+    const amp=G.real?Math.min(1,level*1.15)*(snap?.75+.25*u:.3+.7*u):level*(snap?.7+.3*u:.06+.94*Math.pow(u,3.2));
     try{
       const s=a.createBufferSource(),g=a.createGain(),arr=snap?G.snap:G.tick;
-      s.buffer=arr[Math.random()*arr.length|0];s.playbackRate.value=.8+Math.random()*.45;
+      s.buffer=arr[Math.random()*arr.length|0];s.playbackRate.value=G.real?.94+Math.random()*.12:.8+Math.random()*.45;
       g.gain.value=amp;s.connect(g).connect(waxBus);s.start(t0+t);
     }catch(e){}
     if(snap)snaps++;
@@ -258,6 +281,7 @@ function reset(){
   pts.forEach(p=>{p.ox-=mx;p.oy-=my;p.x=W/2+p.ox;p.y=H*.38+p.oy;p.vx=0;p.vy=0;p.dx=0;p.dy=0;p.w=0;p.gx=0;p.gy=0});
   for(let i=0;i<N;i++){const p=pts[i],q=pts[(i+1)%N];A0+=p.ox*q.oy-q.ox*p.oy}
   A0/=2;cx=W/2;cy=H*.38;ang=0;grab=false;held=null;cracks=[];flakes=[];
+  if(skin.grain==='rock'&&ac)loadRockReal(ac); /* 돌크런치를 고르면 녹음 소리를 미리 불러와요 */
   makeStones();
 }
 function makeStones(){
