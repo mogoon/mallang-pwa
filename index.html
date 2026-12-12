@@ -91,6 +91,9 @@ const SKINS=[
   shape:t=>1+.09*Math.cos(2*t+.6)+.06*Math.cos(3*t+1.9)+.035*Math.cos(5*t+.4)},
  {id:'wax',name:'왁뿌볼',lv:1,stops:[[0,'#f6ffe6'],[.5,'#cdf29c'],[1,'#8ccf63']],line:'#5d9e45',shape:t=>1,wax:true,
   words:['바삭','뽀각','와사삭','뿌직','빠각','바스락']},
+ {id:'rockcrunch',name:'돌크런치',lv:1,stops:[[0,'#e6e3de'],[.6,'#b3aea8'],[1,'#8a857f']],line:'#5b5753',speck:true,wax:true,matte:true,grain:'rock',
+  flake:'#cbc6bf',shade:'40,36,33',shape:t=>1+.07*Math.cos(2*t+1.1)+.05*Math.cos(3*t+.3)+.03*Math.cos(6*t+2.2),
+  words:['와그작','오도독','빠드득','으적','와작','뽀드득']},
  {id:'peach',name:'복숭아',lv:2,stops:[[0,'#ffe0d6'],[1,'#ff97a4']],line:'#dd6577',shape:t=>1+bump(t,TOP,.35,.2),leaf:true},
  {id:'pudding',name:'푸딩',lv:3,stops:[[0,'#a85f1c'],[.24,'#c47a2a'],[.3,'#ffe28a'],[1,'#ffc94f']],line:'#b07a1c',
   shape:t=>.95/Math.pow(Math.pow(Math.abs(Math.cos(t)),4)+Math.pow(Math.abs(Math.sin(t)),4),.25)},
@@ -183,9 +186,9 @@ function blip(){snd.blip()}
    진짜 왁뿌볼은 얇은 왁스 껍질에 잔금이 수백 개 생기면서 "타다닥" 하고 납니다.
    그래서 아주 짧은 "틱" 소리 조각을 미리 만들어 두고, 주무르는 빠르기만큼
    무작위 순간에 흩뿌립니다. 대부분은 작은 틱이고, 가끔 크게 "빠각" 하는 조각이 섞입니다. */
-let waxG=null,waxBus=null;
-function waxGrains(a){
-  if(waxG)return waxG;
+let waxG={},waxBus=null;
+function waxGrains(a,kind){
+  if(waxG[kind])return waxG[kind];
   const sr=a.sampleRate;
   function grain(dur,f,Q,decay,hp){
     const n=Math.max(16,Math.floor(sr*dur)),b=a.createBuffer(1,n,sr),d=b.getChannelData(0);
@@ -202,23 +205,31 @@ function waxGrains(a){
     for(let i=0;i<n;i++)d[i]/=pk||1;
     return b;
   }
-  waxG={tick:[],snap:[]};
-  for(let i=0;i<24;i++)waxG.tick.push(grain(.012,2600+Math.random()*5200,1.2+Math.random()*2.5,.0006+Math.random()*.0022,1800));
-  for(let i=0;i<8;i++)waxG.snap.push(grain(.05,1300+Math.random()*2000,.8+Math.random()*1.2,.003+Math.random()*.007,450));
-  try{waxBus=a.createDynamicsCompressor();waxBus.threshold.value=-16;waxBus.knee.value=6;waxBus.ratio.value=5;
+  const G={tick:[],snap:[]};
+  if(kind==='rock'){
+    /* 돌크런치: 설탕 껍질을 깨무는 듯한 낮고 거친 소리. 틱이 조금 길고, 큰 조각도 더 묵직합니다 */
+    for(let i=0;i<24;i++)G.tick.push(grain(.02,1100+Math.random()*3200,.7+Math.random()*1.6,.0012+Math.random()*.0035,700));
+    for(let i=0;i<10;i++)G.snap.push(grain(.07,550+Math.random()*1100,.6+Math.random()*1,.006+Math.random()*.012,220));
+  }else{
+    for(let i=0;i<24;i++)G.tick.push(grain(.012,2600+Math.random()*5200,1.2+Math.random()*2.5,.0006+Math.random()*.0022,1800));
+    for(let i=0;i<8;i++)G.snap.push(grain(.05,1300+Math.random()*2000,.8+Math.random()*1.2,.003+Math.random()*.007,450));
+  }
+  waxG[kind]=G;
+  if(!waxBus)try{waxBus=a.createDynamicsCompressor();waxBus.threshold.value=-16;waxBus.knee.value=6;waxBus.ratio.value=5;
     waxBus.attack.value=.001;waxBus.release.value=.08;
     const out=a.createGain();out.gain.value=1.4;waxBus.connect(out).connect(a.destination)}catch(e){waxBus=a.destination}
-  return waxG;
+  return G;
 }
 /* rate: 1초에 몇 번, level: 크기(0~1), dt: 이번에 채울 시간(초), fresh: 껍질이 얼마나 성한지(0~1). 크게 깨진 횟수를 돌려줍니다 */
 function waxCrackle(rate,level,dt,fresh){
   const a=audio();if(!a)return 0;
-  let G;try{G=waxGrains(a)}catch(e){return 0}
+  const kind=skin.grain||'wax',rock=kind==='rock';
+  let G;try{G=waxGrains(a,kind)}catch(e){return 0}
   rate=Math.min(320,rate);
   const t0=a.currentTime+.012;let t=0,snaps=0;
   for(let guard=0;guard<40;guard++){
     t+=-Math.log(1-Math.random())/rate;if(t>dt)break;
-    const u=Math.random(),snap=u>.6&&Math.random()<.04+.16*fresh;
+    const u=Math.random(),snap=u>.6&&Math.random()<(.04+.16*fresh)*(rock?1.8:1);
     const amp=level*(snap?.7+.3*u:.06+.94*Math.pow(u,3.2));
     try{
       const s=a.createBufferSource(),g=a.createGain(),arr=snap?G.snap:G.tick;
@@ -420,9 +431,11 @@ function draw(now){
   ctx.translate(cx,cy);ctx.rotate(ang);
   ctx.fillStyle='rgba(255,255,255,.55)';ctx.beginPath();ctx.ellipse(-R*.38,-R*.5,R*.2,R*.1,-.6,0,6.283);ctx.fill();
   if(skin.wax){
-    /* 반질반질한 왁스 광택 */
+    /* 반질반질한 왁스 광택 (돌크런치는 까슬까슬해서 광택이 없어요) */
+    if(!skin.matte){
     ctx.fillStyle='rgba(255,255,255,.35)';ctx.beginPath();ctx.ellipse(R*.42,R*.45,R*.16,R*.06,-.7,0,6.283);ctx.fill();
     ctx.strokeStyle='rgba(255,255,255,.45)';ctx.lineWidth=R*.035;ctx.lineCap='round';ctx.beginPath();ctx.arc(0,0,R*.78,3.6,4.4);ctx.stroke();
+    }
     /* 금: 아래쪽 그림자 선 위에 밝은 선을 겹쳐서 갈라진 틈처럼 보이게 */
     ctx.lineJoin='round';
     /* 금은 5초쯤 남았다가 천천히 아물어요 */
@@ -430,7 +443,7 @@ function draw(now){
     for(const k of cracks){
       k.t++;const pop=Math.min(1,k.t/6,(480-k.t)/180);
       for(const pass of[0,1]){
-        ctx.strokeStyle=pass?'rgba(255,255,255,'+(.85*pop)+')':'rgba(60,110,40,'+(.45*pop)+')';
+        ctx.strokeStyle=pass?'rgba(255,255,255,'+(.85*pop)+')':'rgba('+(skin.shade||'60,110,40')+','+(.45*pop)+')';
         ctx.lineWidth=(pass?1.4:2.4)*k.w*Math.max(1,R/90);
         const o=pass?0:1.2;
         ctx.beginPath();ctx.moveTo(k.p[0][0]*R+o,k.p[0][1]*R+o);
@@ -472,7 +485,7 @@ function draw(now){
     if(f.y>fl2-f.r*.4){f.y=fl2-f.r*.4;f.vy*=-.25;f.vx*=.6;f.va*=.5}
     ctx.globalAlpha=Math.min(1,(140-f.t)/30);
     ctx.save();ctx.translate(f.x,f.y);ctx.rotate(f.a);
-    ctx.fillStyle='#e9fbcf';ctx.strokeStyle=skin.line;ctx.lineWidth=1;
+    ctx.fillStyle=skin.flake||'#e9fbcf';ctx.strokeStyle=skin.line;ctx.lineWidth=1;
     ctx.beginPath();ctx.moveTo(-f.r,-f.r*.4);ctx.lineTo(f.r*.7,-f.r*.6);ctx.lineTo(f.r,f.r*.3);ctx.lineTo(-f.r*.3,f.r*.6);ctx.closePath();ctx.fill();ctx.stroke();
     ctx.restore();
   }
