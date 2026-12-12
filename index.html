@@ -38,6 +38,8 @@ button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 header{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:14px 18px 8px}
 h1{font-family:var(--display);font-weight:400;font-size:26px;margin:0;letter-spacing:.5px}
 .lv{font-family:var(--display);font-size:17px;background:var(--accent);color:#fff;padding:3px 12px;border-radius:999px}
+/* 레벨 110부터는 말랑 고수: 금빛 배지 */
+.lv.master{background:linear-gradient(135deg,#ffd76a,#ffb43b 55%,#ff8f6b);color:#5a3200;box-shadow:0 0 0 2px #fff6 inset,0 2px 10px #ffb43b66}
 .gauge{flex:1 1 140px;height:14px;background:var(--panel);border:1.5px solid var(--line);border-radius:999px;overflow:hidden;min-width:120px}
 .gauge i{display:block;height:100%;width:0;background:var(--accent);border-radius:999px;transition:width .15s}
 .count{font-size:15px;color:var(--soft);font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -57,7 +59,7 @@ main{flex:1;min-height:0;position:relative}
 canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;display:block}
 canvas.grabbing{cursor:grabbing}
 #hint{position:absolute;left:0;right:0;bottom:22px;text-align:center;color:var(--soft);font-size:16px;pointer-events:none;transition:opacity .5s;padding:0 16px}
-#toast{position:absolute;left:50%;top:14px;transform:translateX(-50%);background:var(--panel);border:1.5px solid var(--line);border-radius:16px;padding:9px 18px;font-family:var(--display);font-size:18px;opacity:0;transition:opacity .3s;pointer-events:none;text-align:center;max-width:calc(100% - 32px)}
+#toast{position:absolute;left:50%;top:14px;transform:translateX(-50%);background:var(--panel);border:1.5px solid var(--line);border-radius:16px;padding:9px 18px;font-family:var(--display);font-size:18px;opacity:0;transition:opacity .3s;pointer-events:none;text-align:center;max-width:calc(100% - 32px);word-break:keep-all}
 #toast.on{opacity:1}
 </style>
 <main id="main">
@@ -101,10 +103,11 @@ let S={level:1,gauge:0,count:0,skin:'mochi',sound:true,soundSet:false};
 try{const s=JSON.parse(localStorage.getItem('mallang-v1')||'null');if(s){S=Object.assign(S,s);if(!S.soundSet)S.sound=true}}catch(e){}
 let saveT=0;function save(){clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem('mallang-v1',JSON.stringify(S))}catch(e){}},400)}
 const need=()=>60+40*S.level;
+const MASTER=110; /* 이 레벨이 되면 말랑 고수 */
 
 /* ---------- 화면 ---------- */
 function ui(){
-  $('lv').textContent='레벨 '+S.level;
+  const m=S.level>=MASTER;$('lv').textContent=(m?'👑 고수 · ':'')+'레벨 '+S.level;$('lv').classList.toggle('master',m);
   const pct=Math.min(100,S.gauge/need()*100);
   $('gauge').style.width=pct+'%';$('gaugeBox').setAttribute('aria-valuenow',Math.round(pct));
   $('count').textContent=S.count.toLocaleString('ko-KR');
@@ -376,9 +379,19 @@ function scoreTick(now){
   if(S.gauge>=need()){
     S.gauge=0;S.level++;
     const k=SKINS.find(k=>k.lv===S.level);
-    toast(k?'레벨 '+S.level+'! '+k.name+' 말랑이가 열렸어요':'레벨 '+S.level+'! 말랑 고수가 되어 가요');
-    snd.level();
-    for(let i=0;i<26;i++){const t=Math.random()*6.283,v=3+Math.random()*6;sparks.push({x:cx,y:cy,vx:Math.cos(t)*v,vy:Math.sin(t)*v-3,t:0,c:skin.stops[skin.stops.length-1][1]})}
+    const left=MASTER-S.level;
+    if(S.level===MASTER){
+      /* 고수가 되는 순간: 금빛 반짝이와 긴 축하 소리 */
+      toast('👑 레벨 '+MASTER+'! 말랑 고수가 되었어요!');
+      [523,659,784,1047,1319,1568].forEach((f,i)=>tone(f,f,.18,.09,'triangle',i*.1));tone(2093,2093,.5,.07,'triangle',.65);
+      for(let i=0;i<70;i++){const t=Math.random()*6.283,v=3+Math.random()*9;sparks.push({x:cx,y:cy,vx:Math.cos(t)*v,vy:Math.sin(t)*v-4,t:0,c:i%2?'#ffd76a':'#ffb43b'})}
+    }else{
+      toast(k?'레벨 '+S.level+'! '+k.name+' 말랑이가 열렸어요'
+        :left>0?'레벨 '+S.level+'! 고수까지 '+left+'레벨 남았어요'
+        :'👑 레벨 '+S.level+'! 고수의 손길이에요');
+      snd.level();
+      for(let i=0;i<26;i++){const t=Math.random()*6.283,v=3+Math.random()*6;sparks.push({x:cx,y:cy,vx:Math.cos(t)*v,vy:Math.sin(t)*v-3,t:0,c:S.level>MASTER?'#ffd76a':skin.stops[skin.stops.length-1][1]})}
+    }
     chips();
   }
   ui();save();
@@ -564,7 +577,7 @@ fit();ui();chips();requestAnimationFrame(loop);
   document.getElementById('shareUrl').textContent=URL_.replace('https://','');
   function msg(){
     var lv=1;try{lv=(JSON.parse(localStorage.getItem('mallang-v1')||'{}').level)||1}catch(e){}
-    return lv>1?'나 말랑이 꾹꾹 레벨 '+lv+' 됐어! 너도 해 봐 🍡':'말랑이 꾹꾹 해 봐! 잡아당기고 꾹꾹 누르는 말랑말랑 장난감이야 🍡';
+    return lv>=110?'나 말랑이 꾹꾹 고수 됐어! 👑 (레벨 '+lv+') 너도 도전해 봐 🍡':lv>1?'나 말랑이 꾹꾹 레벨 '+lv+' 됐어! 너도 해 봐 🍡':'말랑이 꾹꾹 해 봐! 잡아당기고 꾹꾹 누르는 말랑말랑 장난감이야 🍡';
   }
   if(!navigator.share)send.hidden=true;
   function flash(b,t){var o=b.textContent;b.textContent=t;setTimeout(function(){b.textContent=o},1800)}
