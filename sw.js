@@ -1,11 +1,11 @@
 // 말랑이 꾹꾹 서비스 워커: 한 번 열면 오프라인에서도 실행됩니다.
 // 게임을 고쳐서 다시 올릴 때는 VERSION 숫자를 1 올리고, NOTES에 바뀐 점을 적어 주세요.
 // 설치된 앱은 새 버전을 받으면 "새 버전이 나왔어요" 알림을 띄웁니다.
-const VERSION = 14;
-const NOTES = '새 말랑이 얼음키캡이 왔어요! 🧊';
+const VERSION = 15;
+const NOTES = '얼음키캡 소리가 직접 녹음한 딸깍 소리로 바뀌었어요 🧊';
 
 const CACHE = 'mallang-v' + VERSION;
-const CORE = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/qr.svg', 'sounds/rockcrunch.wav', 'sounds/waxcrunch.wav', 'sounds/squish.wav'];
+const CORE = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/qr.svg', 'sounds/rockcrunch.wav', 'sounds/waxcrunch.wav', 'sounds/squish.wav', 'sounds/icecrunch.wav'];
 // 업데이트 알림이 없던 예전 버전(v1, v2)에서 올라올 때는 바로 교체합니다.
 const LEGACY = ['mallang-v1', 'mallang-v2'];
 

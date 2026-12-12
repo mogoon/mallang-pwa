@@ -94,7 +94,7 @@ const SKINS=[
  {id:'rockcrunch',name:'돌크런치',lv:1,stops:[[0,'#e6e3de'],[.6,'#b3aea8'],[1,'#8a857f']],line:'#5b5753',speck:true,wax:true,matte:true,grain:'rock',
   noFlake:true,noCrack:true,shade:'40,36,33',shape:t=>1+.07*Math.cos(2*t+1.1)+.05*Math.cos(3*t+.3)+.03*Math.cos(6*t+2.2),
   words:['와그작','오도독','빠드득','으적','와작','뽀드득']},
- {id:'icecap',name:'얼음키캡',lv:1,stops:[[0,'rgba(246,253,255,.92)'],[.5,'rgba(196,236,250,.86)'],[1,'rgba(128,205,236,.9)']],line:'#4aa6cb',keycap:true,
+ {id:'icecap',name:'얼음키캡',lv:1,stops:[[0,'rgba(246,253,255,.92)'],[.5,'rgba(196,236,250,.86)'],[1,'rgba(128,205,236,.9)']],line:'#4aa6cb',keycap:true,wax:true,matte:true,noCrack:true,noFlake:true,grain:'ice',
   shape:t=>.93*(1+.07*Math.sin(t))/Math.pow(Math.pow(Math.abs(Math.cos(t)),6)+Math.pow(Math.abs(Math.sin(t)),6),1/6),
   words:['딸깍','꽁꽁','사각','차가워','뽀득','얼음']},
  {id:'peach',name:'복숭아',lv:2,stops:[[0,'#ffe0d6'],[1,'#ff97a4']],line:'#dd6577',shape:t=>1+bump(t,TOP,.35,.2),leaf:true},
@@ -211,10 +211,13 @@ function blip(){snd.blip()}
    무작위 순간에 흩뿌립니다. 대부분은 작은 틱이고, 가끔 크게 "빠각" 하는 조각이 섞입니다. */
 let waxG={},waxBus=null;
 /* 진짜 소리: 직접 녹음한 돌크런치와 왁뿌볼에서 "와그작" 조각을 44개씩 잘라 파일 하나에 이어 붙였어요.
-   조각마다 5120샘플(32kHz, 0.16초)이고 사이에 320샘플씩 빈칸이 있어요. big에서 1이면 크게 깨지는 조각이에요. */
+   조각마다 5120샘플(32kHz, 0.16초)이고 사이에 320샘플씩 빈칸이 있어요. big에서 1이면 크게 깨지는 조각이에요.
+   얼음키캡은 딸깍 소리가 짧아서 2560샘플(0.08초) 조각이고, 더 자주 틀어요(rateK). */
 const REAL={
   rock:{file:'sounds/rockcrunch.wav',big:'11001100011001100000100000001000100000010010',
     peak:[1.0,0.99,0.81,0.97,1.0,0.98,0.97,0.96,0.77,0.99,0.99,0.84,0.98,1,0.99,0.83,0.59,0.94,0.98,0.34,0.99,0.96,0.79,0.96,0.98,0.48,0.61,0.97,1,0.97,0.97,0.98,0.99,0.72,0.97,0.98,0.69,0.97,0.98,1,0.89,0.94,0.99,0.98]},
+  ice:{file:'sounds/icecrunch.wav',len:2560,step:2880,rateK:.3,maxRate:70,big:'01000000101010010110001100001000000100011000',
+    peak:[0.98,1.0,0.99,0.95,0.99,0.96,0.98,0.98,1.0,0.95,1.0,0.99,1,0.98,0.98,1.0,0.97,1.0,1.0,0.96,0.99,0.97,1,1.0,0.97,0.94,0.97,0.99,1.0,0.97,0.97,0.96,0.98,0.98,0.98,1,0.99,0.99,0.98,1,1.0,0.98,0.99,0.97]},
   wax:{file:'sounds/waxcrunch.wav',big:'01000100000100100011001011000101000000001100',
     peak:[0.9,0.99,0.83,0.92,0.95,0.98,0.79,0.92,0.95,0.85,0.93,0.97,0.93,0.92,1.0,0.92,0.96,0.95,0.96,0.99,0.96,0.92,1.0,0.76,0.96,0.97,0.5,0.84,0.93,1.0,0.88,0.96,0.65,0.65,0.89,0.95,0.93,0.91,0.76,0.61,0.97,1,0.95,0.85]}
 };
@@ -223,9 +226,9 @@ function loadReal(a,kind){
   const R_=REAL[kind];if(!R_||realLoading[kind])return;realLoading[kind]=true;
   fetch(R_.file).then(r=>r.arrayBuffer()).then(b=>new Promise((ok,no)=>{const p=a.decodeAudioData(b,ok,no);if(p&&p.then)p.then(ok,no)}))
   .then(buf=>{
-    const G={tick:[],snap:[],real:true},src=buf.getChannelData(0),k=buf.sampleRate/32000;
+    const G={tick:[],snap:[],real:true,rateK:R_.rateK,maxRate:R_.maxRate},src=buf.getChannelData(0),k=buf.sampleRate/32000,LEN=R_.len||REAL_LEN,STEP=R_.step||REAL_STEP;
     for(let i=0;i<R_.big.length;i++){
-      const st=Math.round(i*REAL_STEP*k),n=Math.round(REAL_LEN*k),g=a.createBuffer(1,n,buf.sampleRate);
+      const st=Math.round(i*STEP*k),n=Math.round(LEN*k),g=a.createBuffer(1,n,buf.sampleRate);
       g.getChannelData(0).set(src.subarray(st,st+n));
       (R_.big[i]==='1'?G.snap:G.tick).push(g);
     }
@@ -276,7 +279,7 @@ function waxCrackle(rate,level,dt,fresh){
   const kind=skin.grain||'wax',rock=kind==='rock';
   let G;try{G=waxGrains(a,kind)}catch(e){return 0}
   /* 녹음 조각은 한 조각에 와그작이 여러 번 들어 있어서 훨씬 드물게 틀어요 */
-  rate=G.real?Math.min(38,2+rate*.12):Math.min(320,rate);
+  rate=G.real?Math.min(G.maxRate||38,2+rate*(G.rateK||.12)):Math.min(320,rate);
   const t0=a.currentTime+.012;let t=0,snaps=0;
   for(let guard=0;guard<40;guard++){
     t+=-Math.log(1-Math.random())/rate;if(t>dt)break;
