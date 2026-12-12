@@ -94,6 +94,9 @@ const SKINS=[
  {id:'rockcrunch',name:'돌크런치',lv:1,stops:[[0,'#e6e3de'],[.6,'#b3aea8'],[1,'#8a857f']],line:'#5b5753',speck:true,wax:true,matte:true,grain:'rock',
   noFlake:true,noCrack:true,shade:'40,36,33',shape:t=>1+.07*Math.cos(2*t+1.1)+.05*Math.cos(3*t+.3)+.03*Math.cos(6*t+2.2),
   words:['와그작','오도독','빠드득','으적','와작','뽀드득']},
+ {id:'icecap',name:'얼음키캡',lv:1,stops:[[0,'rgba(246,253,255,.92)'],[.5,'rgba(196,236,250,.86)'],[1,'rgba(128,205,236,.9)']],line:'#4aa6cb',keycap:true,
+  shape:t=>.93*(1+.07*Math.sin(t))/Math.pow(Math.pow(Math.abs(Math.cos(t)),6)+Math.pow(Math.abs(Math.sin(t)),6),1/6),
+  words:['딸깍','꽁꽁','사각','차가워','뽀득','얼음']},
  {id:'peach',name:'복숭아',lv:2,stops:[[0,'#ffe0d6'],[1,'#ff97a4']],line:'#dd6577',shape:t=>1+bump(t,TOP,.35,.2),leaf:true},
  {id:'pudding',name:'푸딩',lv:3,stops:[[0,'#a85f1c'],[.24,'#c47a2a'],[.3,'#ffe28a'],[1,'#ffc94f']],line:'#b07a1c',
   shape:t=>.95/Math.pow(Math.pow(Math.abs(Math.cos(t)),4)+Math.pow(Math.abs(Math.sin(t)),4),.25)},
@@ -503,6 +506,18 @@ function draw(now){
         ctx.stroke();
       }
     }
+  }
+  if(skin.keycap){
+    /* 얼음키캡: 위쪽에 키캡 윗면, 안쪽에 서리 반짝이와 공기 방울 */
+    const kx=-R*.6,ky=-R*.72,kw=R*1.2,kh=R*1.08,kr=R*.24;
+    ctx.beginPath();ctx.moveTo(kx+kr,ky);ctx.arcTo(kx+kw,ky,kx+kw,ky+kh,kr);ctx.arcTo(kx+kw,ky+kh,kx,ky+kh,kr);ctx.arcTo(kx,ky+kh,kx,ky,kr);ctx.arcTo(kx,ky,kx+kw,ky,kr);ctx.closePath();
+    ctx.fillStyle='rgba(255,255,255,.3)';ctx.fill();ctx.lineWidth=Math.max(1.5,R*.025);ctx.strokeStyle='rgba(255,255,255,.65)';ctx.stroke();
+    ctx.fillStyle='rgba(255,255,255,.75)';
+    for(const[sx,sy,ss]of[[-.5,-.55,.07],[.48,-.5,.05],[.55,.55,.06],[-.62,.5,.045]]){
+      const x=sx*R,y=sy*R,z=ss*R;ctx.beginPath();ctx.moveTo(x,y-z);ctx.lineTo(x+z*.25,y-z*.25);ctx.lineTo(x+z,y);ctx.lineTo(x+z*.25,y+z*.25);
+      ctx.lineTo(x,y+z);ctx.lineTo(x-z*.25,y+z*.25);ctx.lineTo(x-z,y);ctx.lineTo(x-z*.25,y-z*.25);ctx.closePath();ctx.fill()}
+    ctx.strokeStyle='rgba(255,255,255,.55)';ctx.lineWidth=1.2;
+    for(const[bx,by,br]of[[.3,.48,.045],[.18,.62,.03],[-.38,.62,.035],[.62,.12,.03]]){ctx.beginPath();ctx.arc(bx*R,by*R,br*R,0,6.283);ctx.stroke()}
   }
   if(skin.speck){ctx.fillStyle='rgba(70,64,60,.4)';for(let j=0;j<9;j++){const t=j*2.4+.5,rr=R*(.35+.07*(j%6));ctx.beginPath();ctx.arc(Math.cos(t)*rr,Math.sin(t)*rr*.9+R*.25,R*(.03+.012*(j%3)),0,6.283);ctx.fill()}}
   ctx.restore();
