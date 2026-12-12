@@ -92,7 +92,7 @@ const SKINS=[
  {id:'wax',name:'왁뿌볼',lv:1,stops:[[0,'#f6ffe6'],[.5,'#cdf29c'],[1,'#8ccf63']],line:'#5d9e45',shape:t=>1,wax:true,
   words:['바삭','뽀각','와사삭','뿌직','빠각','바스락']},
  {id:'rockcrunch',name:'돌크런치',lv:1,stops:[[0,'#e6e3de'],[.6,'#b3aea8'],[1,'#8a857f']],line:'#5b5753',speck:true,wax:true,matte:true,grain:'rock',
-  flake:'#cbc6bf',shade:'40,36,33',shape:t=>1+.07*Math.cos(2*t+1.1)+.05*Math.cos(3*t+.3)+.03*Math.cos(6*t+2.2),
+  noFlake:true,shade:'40,36,33',shape:t=>1+.07*Math.cos(2*t+1.1)+.05*Math.cos(3*t+.3)+.03*Math.cos(6*t+2.2),
   words:['와그작','오도독','빠드득','으적','와작','뽀드득']},
  {id:'peach',name:'복숭아',lv:2,stops:[[0,'#ffe0d6'],[1,'#ff97a4']],line:'#dd6577',shape:t=>1+bump(t,TOP,.35,.2),leaf:true},
  {id:'pudding',name:'푸딩',lv:3,stops:[[0,'#a85f1c'],[.24,'#c47a2a'],[.3,'#ffe28a'],[1,'#ffc94f']],line:'#b07a1c',
@@ -280,6 +280,7 @@ function addCrack(px,py){
   cracks.push({p:line,br:br,w:.7+Math.random()*.8,t:0});if(cracks.length>24)cracks.shift();
 }
 function addFlake(px,py){
+  if(skin.noFlake)return; /* 돌크런치는 돌가루가 안 떨어져요 */
   const t=Math.random()*6.283;
   flakes.push({x:px!=null?px:cx+Math.cos(t)*R*.8,y:py!=null?py:cy+Math.sin(t)*R*.8,vx:(Math.random()-.5)*3,vy:-1-Math.random()*2.5,
     r:2+Math.random()*3.5,a:Math.random()*6.283,va:(Math.random()-.5)*.3,t:0});
