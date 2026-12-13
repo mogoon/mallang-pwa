@@ -312,6 +312,7 @@ function reset(){
   pts.forEach(p=>{p.ox-=mx;p.oy-=my;p.x=W/2+p.ox;p.y=H*.38+p.oy;p.vx=0;p.vy=0;p.dx=0;p.dy=0;p.w=0;p.gx=0;p.gy=0});
   for(let i=0;i<N;i++){const p=pts[i],q=pts[(i+1)%N];A0+=p.ox*q.oy-q.ox*p.oy}
   A0/=2;cx=W/2;cy=H*.38;ang=0;grab=false;held=null;cracks=[];flakes=[];
+  keyPtr.clear();keyHold.fill(0);keyP.fill(0);keyLay=null;
   if(skin.wax&&ac)loadReal(ac,skin.grain||'wax'); /* 왁뿌볼·돌크런치를 고르면 녹음 소리를 미리 불러와요 */
   makeStones();
 }
@@ -415,12 +416,14 @@ function step(){
     if(p.x<m){p.x=m;p.vx*=-.4}else if(p.x>W-m){p.x=W-m;p.vx*=-.4}
     if(p.y<m){p.y=m;p.vy*=-.4}else if(p.y>fl){if(p.vy>impact)impact=p.vy;p.y=fl;p.vy*=-.3;p.vx*=.82}
   }
+  if(skin.keycap)for(const p of pts){p.x-=p.dx*.5;p.y-=p.dy*.5;p.vx*=.85;p.vy*=.85} /* 얼음틀은 단단해서 안 찌그러져요 */
   stoneStep();
   deform=d/N/R;
 }
 
 /* ---------- 점수 ---------- */
 function scoreTick(now){
+  if(skin.keycap)keyStep();
   const dd=Math.abs(deform-prevDef);prevDef=deform;airSet(dd);
   const hit=impact;impact=0;const sh=stoneHit;stoneHit=0;
   if(!touched)return;
@@ -470,6 +473,28 @@ function scoreTick(now){
    얼음 키캡은 서리 낀 듯 뿌옇고, 윗면 가운데가 하얗게 빛나요.
    몸이 찌그러지면 틀과 키캡도 같이 찌그러지고, 흔들면 키캡이 칸 안에서 살짝 출렁여요. */
 const ice=[0,1,2,3].map(()=>({x:0,y:0,vx:0,vy:0}));
+/* 얼음만 눌려요: 손가락마다 어느 얼음을 누르는지 기억하고(여러 손가락 가능), 눌린 정도(keyP)를 부드럽게 바꿔요 */
+const keyHold=[0,0,0,0],keyP=[0,0,0,0],keyPtr=new Map();let keyLay=null;
+function keyRect(i){const L=keyLay,q=i%2,r=i>>1;return{x:L.x0+L.pad+q*(L.cw+L.gap),y:L.y0+L.pad+r*(L.ch+L.gap),w:L.cw,h:L.ch}}
+function keyAt(px,py){
+  if(!keyLay)return -1;const c=Math.cos(ang),sn=Math.sin(ang),dx=px-cx,dy=py-cy,lx=dx*c+dy*sn,ly=-dx*sn+dy*c;
+  for(let i=0;i<4;i++){const k=keyRect(i);if(lx>=k.x&&lx<=k.x+k.w&&ly>=k.y-k.h*.1&&ly<=k.y+k.h)return i}
+  return -1;
+}
+function keyPress(i){
+  keyHold[i]++;if(!touched){touched=true;$('hint').style.opacity=0}
+  audio();waxCrackle(400,.65,.05,1);
+  S.count++;S.gauge+=6;
+  const k=keyRect(i),lx=k.x+k.w/2,ly=k.y,c=Math.cos(ang),sn=Math.sin(ang),ws=skin.words||WORDS;
+  floats.push({x:cx+lx*c-ly*sn,y:cy+lx*sn+ly*c-R*.2,t:0,w:ws[Math.floor(Math.random()*ws.length)]});
+}
+function keyRelease(i){if(i>=0&&keyHold[i]>0){keyHold[i]--;if(!keyHold[i])waxCrackle(120,.35,.04,1)}}
+function keyStep(){
+  for(let i=0;i<4;i++){
+    const prev=keyP[i];keyP[i]+=((keyHold[i]?1:0)-keyP[i])*.3;
+    const dp=Math.abs(keyP[i]-prev);if(dp>.02&&keyHold[i])waxCrackle(20+dp*900,.25+dp*2,1/60,1); /* 눌려 들어가는 동안 와사삭 */
+  }
+}
 function rrect(x,y,w,h,r){r=Math.max(0,Math.min(r,w/2,h/2));ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath()}
 function drawKeycaps(now){
   const c=Math.cos(ang),sn=Math.sin(ang);let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9,vx=0,vy=0;
@@ -481,6 +506,7 @@ function drawKeycaps(now){
   ctx.beginPath();ctx.moveTo(x0+R*.25,y0+R*.06);ctx.lineTo(x1-R*.25,y0+R*.06);ctx.stroke();
   const pad=R*.12,gap=R*.09,cw=(x1-x0-2*pad-gap)/2,ch=(y1-y0-2*pad-gap)/2;
   if(cw<4||ch<4)return;
+  keyLay={x0,y0,pad,gap,cw,ch};
   for(let i=0;i<4;i++){
     const q=i%2,r=i>>1,kx=x0+pad+q*(cw+gap),ky=y0+pad+r*(ch+gap),m=Math.min(cw,ch);
     /* 얼음틀 칸: 안쪽으로 파인 홈 */
@@ -491,14 +517,14 @@ function drawKeycaps(now){
     const j=ice[i],lim=m*.05;
     j.vx+=-j.x*.22-lvx*.25;j.vy+=-j.y*.22-lvy*.25;j.vx*=.75;j.vy*=.75;j.x+=j.vx;j.y+=j.vy;
     j.x=Math.max(-lim,Math.min(lim,j.x));j.y=Math.max(-lim,Math.min(lim,j.y));
-    const iw=cw*.9,ih=ch*.98,ix=kx+(cw-iw)/2+j.x,iy=ky-ch*.08+j.y;
+    const kp=keyP[i],iw=cw*.9*(1+.05*kp),ih=ch*.98*(1-.16*kp),ix=kx+(cw-iw)/2+j.x,iy=ky-ch*.08+ch*.2*kp+j.y;
     /* 옆면(아래쪽 치마 부분) */
     rrect(ix,iy,iw,ih,m*.2);
     const sg=ctx.createLinearGradient(0,iy,0,iy+ih);sg.addColorStop(0,'rgba(244,248,255,.86)');sg.addColorStop(.7,'rgba(222,232,255,.8)');sg.addColorStop(1,'rgba(196,210,250,.82)');
     ctx.fillStyle=sg;ctx.fill();ctx.lineWidth=1;ctx.strokeStyle='rgba(255,255,255,.75)';ctx.stroke();
     /* 윗면: 조금 작은 둥근 네모, 가운데로 갈수록 하얗게 */
     const tx=ix+iw*.1,ty=iy+ih*.07,tw=iw*.8,th=ih*.68;
-    rrect(tx,ty,tw,th,m*.22);ctx.fillStyle='rgba(255,255,255,.4)';ctx.fill();
+    rrect(tx,ty,tw,th,m*.22);ctx.fillStyle='rgba(255,255,255,'+(.4+.2*kp)+')';ctx.fill();
     ctx.strokeStyle='rgba(255,255,255,.7)';ctx.lineWidth=1.2;ctx.stroke();
     for(const[k,a]of[[.82,.28],[.64,.42],[.46,.6]]){
       rrect(tx+tw*(1-k)/2,ty+th*(1-k)/2,tw*k,th*k,m*.2*k);ctx.fillStyle='rgba(255,255,255,'+a+')';ctx.fill();
@@ -613,6 +639,12 @@ cv.addEventListener('pointerdown',e=>{
     held=s;pid=e.pointerId;try{cv.setPointerCapture(pid)}catch(_){}
     cv.classList.add('grabbing');if(!touched){touched=true;$('hint').style.opacity=0}
     audio();e.preventDefault();return}}
+  if(skin.keycap){
+    if(!inside(p.x,p.y))return;
+    const k=keyAt(p.x,p.y);keyPtr.set(e.pointerId,k);if(k>=0)keyPress(k);
+    try{cv.setPointerCapture(e.pointerId)}catch(_){}
+    e.preventDefault();return;
+  }
   let near=1e9;for(const q of pts)near=Math.min(near,Math.hypot(q.x-p.x,q.y-p.y));
   if(Math.hypot(p.x-cx,p.y-cy)>R*1.25&&near>R*.45)return;
   grab=true;pid=e.pointerId;try{cv.setPointerCapture(pid)}catch(_){}
@@ -625,8 +657,12 @@ cv.addEventListener('pointerdown',e=>{
   }
   e.preventDefault();
 });
-cv.addEventListener('pointermove',e=>{if((grab||held)&&e.pointerId===pid)ptr=pos(e)});
-function up(e){if(e.pointerId!==pid)return;if(grab&&deform>.07)snd.boing();grab=false;held=null;pid=null;cv.classList.remove('grabbing')}
+cv.addEventListener('pointermove',e=>{
+  if(keyPtr.has(e.pointerId)){const p=pos(e),k=keyAt(p.x,p.y),o=keyPtr.get(e.pointerId);
+    if(k!==o){keyRelease(o);keyPtr.set(e.pointerId,k);if(k>=0)keyPress(k)}return} /* 손가락을 밀면 지나가는 얼음이 차례로 눌려요 */
+  if((grab||held)&&e.pointerId===pid)ptr=pos(e)});
+function up(e){if(keyPtr.has(e.pointerId)){keyRelease(keyPtr.get(e.pointerId));keyPtr.delete(e.pointerId);return}
+  if(e.pointerId!==pid)return;if(grab&&deform>.07)snd.boing();grab=false;held=null;pid=null;cv.classList.remove('grabbing')}
 cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
 
 /* ---------- 돌리기 ---------- */
