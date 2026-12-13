@@ -170,7 +170,7 @@ function airStart(a){
     s.buffer=noise(a);s.loop=true;f.type='bandpass';f.Q.value=1.1;f.frequency.value=800;g.gain.value=0;
     s.connect(f).connect(g).connect(a.destination);s.start();air={f:f,g:g}}catch(e){}
 }
-/* 말랑이 진짜 소리: 직접 녹음한 말랑이 소리(7초)를 계속 반복해 두고, 주무르는 빠르기만큼 크게 합니다.
+/* 말랑이 진짜 소리: 직접 녹음한 말랑이 소리(10초)를 계속 반복해 두고, 주무르는 빠르기만큼 크게 합니다.
    왁뿌볼·돌크런치를 뺀 모든 말랑이가 이 소리를 써요. */
 let squish=null,squishBuf=null,squishLoading=false;
 function squishLoad(a){
