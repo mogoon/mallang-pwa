@@ -491,7 +491,16 @@ function scoreTick(now){
 /* 얼음키캡: 연보라빛 파란 플라스틱 얼음틀(2×2) 칸마다 반투명 얼음 키캡이 하나씩 끼워져 있어요.
    얼음 키캡은 서리 낀 듯 뿌옇고, 윗면 가운데가 하얗게 빛나요.
    몸이 찌그러지면 틀과 키캡도 같이 찌그러지고, 흔들면 키캡이 칸 안에서 살짝 출렁여요. */
-const ice=[0,1,2,3].map(()=>({x:0,y:0,vx:0,vy:0}));
+/* 얼음 하나하나의 생김새: 모서리가 녹은 정도, 속 기포, 금, 물방울 자리를 얼음마다 다르게 정해 둬요 */
+function seed(i,k){const v=Math.sin(i*127.1+k*311.7)*43758.5453;return v-Math.floor(v)}
+const ice=[0,1,2,3].map(i=>({x:0,y:0,vx:0,vy:0,
+  rad:[0,1,2,3].map(k=>.14+.12*seed(i,k)),                         /* 네 모서리 둥근 정도 */
+  core:{x:.46+.1*seed(i,5),y:.5+.08*seed(i,6),rx:.24+.08*seed(i,7),ry:.2+.08*seed(i,8)}, /* 뿌연 속 */
+  bub:Array.from({length:9},(_,k)=>({x:.32+.36*seed(i,10+k),y:.32+.36*seed(i,20+k),r:.012+.022*seed(i,30+k)})),
+  crack:Array.from({length:2},(_,k)=>{const a=seed(i,40+k)*6.28,x=.3+.4*seed(i,42+k),y=.3+.4*seed(i,44+k),l=.15+.15*seed(i,46+k);
+    return[[x,y],[x+Math.cos(a)*l*.5,y+Math.sin(a)*l*.5+.03],[x+Math.cos(a)*l,y+Math.sin(a)*l]]}),
+  drop:{x:.62+.2*seed(i,50),y:.18+.15*seed(i,51),r:.045+.03*seed(i,52)}
+}));
 /* 얼음만 눌려요: 손가락마다 어느 얼음을 누르는지 기억하고(여러 손가락 가능), 눌린 정도(keyP)를 부드럽게 바꿔요 */
 const keyHold=[0,0,0,0],keyP=[0,0,0,0],keyPtr=new Map();let keyLay=null;
 function keyRect(i){const L=keyLay,q=i%2,r=i>>1;return{x:L.x0+L.pad+q*(L.cw+L.gap),y:L.y0+L.pad+r*(L.ch+L.gap),w:L.cw,h:L.ch}}
@@ -537,23 +546,51 @@ function drawKeycaps(now){
     j.vx+=-j.x*.22-lvx*.25;j.vy+=-j.y*.22-lvy*.25;j.vx*=.75;j.vy*=.75;j.x+=j.vx;j.y+=j.vy;
     j.x=Math.max(-lim,Math.min(lim,j.x));j.y=Math.max(-lim,Math.min(lim,j.y));
     const kp=keyP[i],iw=cw*.9*(1+.05*kp),ih=ch*.98*(1-.16*kp),ix=kx+(cw-iw)/2+j.x,iy=ky-ch*.08+ch*.2*kp+j.y;
-    /* 옆면(아래쪽 치마 부분) */
-    rrect(ix,iy,iw,ih,m*.2);
-    const sg=ctx.createLinearGradient(0,iy,0,iy+ih);sg.addColorStop(0,'rgba(244,248,255,.86)');sg.addColorStop(.7,'rgba(222,232,255,.8)');sg.addColorStop(1,'rgba(196,210,250,.82)');
-    ctx.fillStyle=sg;ctx.fill();ctx.lineWidth=1;ctx.strokeStyle='rgba(255,255,255,.75)';ctx.stroke();
-    /* 윗면: 조금 작은 둥근 네모, 가운데로 갈수록 하얗게 */
-    const tx=ix+iw*.1,ty=iy+ih*.07,tw=iw*.8,th=ih*.68;
-    rrect(tx,ty,tw,th,m*.22);ctx.fillStyle='rgba(255,255,255,'+(.4+.2*kp)+')';ctx.fill();
-    ctx.strokeStyle='rgba(255,255,255,.7)';ctx.lineWidth=1.2;ctx.stroke();
-    for(const[k,a]of[[.82,.28],[.64,.42],[.46,.6]]){
-      rrect(tx+tw*(1-k)/2,ty+th*(1-k)/2,tw*k,th*k,m*.2*k);ctx.fillStyle='rgba(255,255,255,'+a+')';ctx.fill();
-    }
-    /* 윗면 아래 경계 그림자(키캡 턱) */
-    ctx.strokeStyle='rgba(150,165,220,.35)';ctx.lineWidth=Math.max(1,R*.015);
-    ctx.beginPath();ctx.moveTo(tx+m*.15,ty+th+1.5);ctx.lineTo(tx+tw-m*.15,ty+th+1.5);ctx.stroke();
-    /* 서리 알갱이 */
-    ctx.fillStyle='rgba(255,255,255,.55)';
-    for(let d=0;d<7;d++){const u=((i*37+d*53)%100)/100,v=((i*71+d*29)%100)/100;ctx.fillRect(ix+iw*(.08+.84*u),iy+ih*(.06+.88*v),1.4,1.4)}
+    /* ---- 현실적인 얼음 ---- */
+    const F=ice[i],rr=F.rad.map(v=>v*m);
+    const icePath=()=>{ctx.beginPath();ctx.moveTo(ix+rr[0],iy);ctx.lineTo(ix+iw-rr[1],iy);ctx.quadraticCurveTo(ix+iw,iy,ix+iw,iy+rr[1]);
+      ctx.lineTo(ix+iw,iy+ih-rr[2]);ctx.quadraticCurveTo(ix+iw,iy+ih,ix+iw-rr[2],iy+ih);ctx.lineTo(ix+rr[3],iy+ih);
+      ctx.quadraticCurveTo(ix,iy+ih,ix,iy+ih-rr[3]);ctx.lineTo(ix,iy+rr[0]);ctx.quadraticCurveTo(ix,iy,ix+rr[0],iy);ctx.closePath()};
+    /* 바닥 그림자(칸에 닿은 자리) */
+    ctx.fillStyle='rgba(60,80,150,.18)';ctx.beginPath();ctx.ellipse(ix+iw/2,iy+ih*.98,iw*.42,ih*.06,0,0,6.283);ctx.fill();
+    icePath();
+    /* 몸통: 투명해서 뒤가 비쳐요. 위는 밝고 아래는 살짝 푸르게 */
+    const bg=ctx.createLinearGradient(ix,iy,ix+iw*.4,iy+ih);bg.addColorStop(0,'rgba(255,255,255,.42)');bg.addColorStop(.5,'rgba(210,232,252,.26)');bg.addColorStop(1,'rgba(160,200,240,.38)');
+    ctx.fillStyle=bg;ctx.fill();
+    ctx.save();icePath();ctx.clip();
+    /* 가장자리 굴절: 안쪽 테두리가 두껍게 밝아요 */
+    ctx.lineWidth=m*.2;ctx.strokeStyle='rgba(235,246,255,.38)';icePath();ctx.stroke();
+    ctx.lineWidth=m*.07;ctx.strokeStyle='rgba(120,170,225,.22)';icePath();ctx.stroke();
+    /* 뿌연 속(얼 때 갇힌 공기): 누르면 더 하얘져요 */
+    const cx_=ix+iw*F.core.x,cy_=iy+ih*F.core.y;
+    ctx.save();ctx.translate(cx_,cy_);ctx.scale(1,F.core.ry/F.core.rx);
+    const cg=ctx.createRadialGradient(0,0,0,0,0,iw*F.core.rx);cg.addColorStop(0,'rgba(255,255,255,'+(.92+.08*kp)+')');cg.addColorStop(.45,'rgba(248,252,255,.55)');cg.addColorStop(1,'rgba(255,255,255,0)');
+    ctx.fillStyle=cg;ctx.beginPath();ctx.arc(0,0,iw*F.core.rx*1.25,0,6.283);ctx.fill();ctx.restore();
+    /* 안쪽 굴절선: 진짜 얼음 속에 비치는 또 하나의 네모 */
+    rrect(ix+iw*.17,iy+ih*.15,iw*.66,ih*.66,m*.12);ctx.lineWidth=Math.max(1,m*.015);ctx.strokeStyle='rgba(255,255,255,.32)';ctx.stroke();
+    /* 속 기포 */
+    for(const b of F.bub){ctx.beginPath();ctx.arc(ix+iw*b.x,iy+ih*b.y,Math.max(.8,m*b.r),0,6.283);
+      ctx.fillStyle='rgba(255,255,255,.5)';ctx.fill();ctx.lineWidth=.7;ctx.strokeStyle='rgba(140,175,215,.5)';ctx.stroke()}
+    /* 속 금: 얇고 하얀 선 */
+    ctx.lineCap='round';ctx.lineJoin='round';
+    for(const c of F.crack){ctx.beginPath();ctx.moveTo(ix+iw*c[0][0],iy+ih*c[0][1]);for(const q of c.slice(1))ctx.lineTo(ix+iw*q[0],iy+ih*q[1]);
+      ctx.lineWidth=Math.max(1,m*.018);ctx.strokeStyle='rgba(255,255,255,.75)';ctx.stroke();
+      ctx.lineWidth=Math.max(.6,m*.008);ctx.strokeStyle='rgba(120,160,210,.35)';ctx.stroke()}
+    ctx.restore();
+    /* 테두리 */
+    icePath();ctx.lineWidth=Math.max(1,R*.012);ctx.strokeStyle='rgba(110,150,210,.55)';ctx.stroke();
+    /* 반사광: 위 가장자리와 왼쪽 모서리가 반짝 */
+    ctx.lineCap='round';ctx.strokeStyle='rgba(255,255,255,.95)';ctx.lineWidth=Math.max(1.5,m*.04);
+    ctx.beginPath();ctx.moveTo(ix+rr[0]*.9,iy+m*.05);ctx.lineTo(ix+iw*.55,iy+m*.05);ctx.stroke();
+    ctx.lineWidth=Math.max(1.2,m*.03);ctx.beginPath();ctx.moveTo(ix+m*.05,iy+rr[0]+m*.04);ctx.lineTo(ix+m*.05,iy+ih*.45);ctx.stroke();
+    ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(ix+rr[0]*.75,iy+rr[0]*.75,Math.max(1.2,m*.03),0,6.283);ctx.fill();
+    ctx.strokeStyle='rgba(255,255,255,.5)';ctx.lineWidth=Math.max(1,m*.02);
+    ctx.beginPath();ctx.moveTo(ix+iw-m*.05,iy+ih*.55);ctx.lineTo(ix+iw-m*.05,iy+ih-rr[2]);ctx.stroke();
+    /* 녹은 물방울 */
+    const dx_=ix+iw*F.drop.x,dy_=iy+ih*F.drop.y,dr=m*F.drop.r;
+    ctx.fillStyle='rgba(200,225,250,.45)';ctx.beginPath();ctx.ellipse(dx_,dy_,dr,dr*1.15,0,0,6.283);ctx.fill();
+    ctx.lineWidth=.8;ctx.strokeStyle='rgba(110,150,210,.5)';ctx.stroke();
+    ctx.fillStyle='rgba(255,255,255,.95)';ctx.beginPath();ctx.arc(dx_-dr*.35,dy_-dr*.4,dr*.3,0,6.283);ctx.fill();
   }
 }
 function bodyPath(){
