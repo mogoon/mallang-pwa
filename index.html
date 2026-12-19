@@ -98,8 +98,8 @@ const SKINS=[
  {id:'icecap',name:'얼음키캡',lv:1,stops:[[0,'#e6f3fc'],[1,'#bcdaf1']],line:'#9cc4e4',keycap:true,noFace:true,wax:true,matte:true,noCrack:true,noFlake:true,grain:'ice',
   shape:t=>1/Math.pow(Math.pow(Math.abs(Math.cos(t)/1.32),7)+Math.pow(Math.abs(Math.sin(t)/.86),7),1/7), /* 가로로 넓은 얼음틀(3×2) */
   words:['딸깍','꽁꽁','사각','차가워','뽀득','얼음']},
- {id:'mandu',name:'만두',lv:1,stops:[[0,'#d9ad78'],[1,'#a8743f']],line:'#7a522b',keycap:true,keySoft:true,noFace:true,
-  shape:t=>1/Math.pow(Math.pow(Math.abs(Math.cos(t)/1.32),7)+Math.pow(Math.abs(Math.sin(t)/.86),7),1/7), /* 갈색 통(3×2) */
+ {id:'mandu',name:'만두',lv:1,stops:[[0,'#d9ad78'],[1,'#a8743f']],line:'#7a522b',keycap:true,keySoft:true,noFace:true,grid:[1,1],
+  shape:t=>1/Math.pow(Math.pow(Math.abs(Math.cos(t)/1.12),6)+Math.pow(Math.abs(Math.sin(t)/.92),6),1/6), /* 갈색 통에 만두 하나 */
   words:['쫀득','몰캉','촉촉','말랑','쭈욱','만두']},
  {id:'peach',name:'복숭아',lv:2,stops:[[0,'#ffe0d6'],[1,'#ff97a4']],line:'#dd6577',shape:t=>1+bump(t,TOP,.35,.2),leaf:true},
  {id:'pudding',name:'푸딩',lv:3,stops:[[0,'#a85f1c'],[.24,'#c47a2a'],[.3,'#ffe28a'],[1,'#ffc94f']],line:'#b07a1c',
@@ -520,7 +520,8 @@ function drawMandu(ix,iy,iw,ih,i,kp){
   ctx.lineWidth=Math.max(1.2,sx*.03);ctx.strokeStyle='#c8a978';ctx.stroke();
   ctx.restore();
 }
-const KC=3,KR=2,NK=KC*KR; /* 얼음 칸: 가로 3, 세로 2 */
+const NK=6; /* 칸은 최대 6개 */
+const kC=()=>skin.grid?skin.grid[0]:3,kR=()=>skin.grid?skin.grid[1]:2,kN=()=>kC()*kR(); /* 얼음: 가로 3 × 세로 2, 만두: 1개 */
 /* 사진 속 진짜 얼음 6개 */
 const ICEPIC=Array.from({length:6},(_,n)=>{const im=new Image();im.src='icons/ice'+(n+1)+'.jpg';return im});
 const ice=Array.from({length:NK},()=>({x:0,y:0,vx:0,vy:0,img:null,key:''}));
@@ -597,10 +598,10 @@ function makeIce(i,w,h){
 }
 /* 얼음만 눌려요: 손가락마다 어느 얼음을 누르는지 기억하고(여러 손가락 가능), 눌린 정도(keyP)를 부드럽게 바꿔요 */
 const keyHold=Array(NK).fill(0),keyP=Array(NK).fill(0),keyPtr=new Map();let keyLay=null;
-function keyRect(i){const L=keyLay,q=i%KC,r=Math.floor(i/KC);return{x:L.x0+L.pad+q*(L.cw+L.gap),y:L.y0+L.pad+r*(L.ch+L.gap),w:L.cw,h:L.ch}}
+function keyRect(i){const L=keyLay,KC=kC(),q=i%KC,r=Math.floor(i/KC);return{x:L.x0+L.pad+q*(L.cw+L.gap),y:L.y0+L.pad+r*(L.ch+L.gap),w:L.cw,h:L.ch}}
 function keyAt(px,py){
   if(!keyLay)return -1;const c=Math.cos(ang),sn=Math.sin(ang),dx=px-cx,dy=py-cy,lx=dx*c+dy*sn,ly=-dx*sn+dy*c;
-  for(let i=0;i<NK;i++){const k=keyRect(i);if(lx>=k.x&&lx<=k.x+k.w&&ly>=k.y-k.h*.1&&ly<=k.y+k.h)return i}
+  for(let i=0;i<kN();i++){const k=keyRect(i);if(lx>=k.x&&lx<=k.x+k.w&&ly>=k.y-k.h*.1&&ly<=k.y+k.h)return i}
   return -1;
 }
 function keyPress(i){
@@ -626,10 +627,10 @@ function drawKeycaps(now){
   /* 틀 윗테두리 반짝임 */
   ctx.strokeStyle='rgba(255,255,255,.55)';ctx.lineWidth=Math.max(2,R*.035);ctx.lineCap='round';
   ctx.beginPath();ctx.moveTo(x0+R*.25,y0+R*.06);ctx.lineTo(x1-R*.25,y0+R*.06);ctx.stroke();
-  const pad=R*.09,gap=R*.06,cw=(x1-x0-2*pad-(KC-1)*gap)/KC,ch=(y1-y0-2*pad-(KR-1)*gap)/KR;
+  const KC=kC(),KR=kR(),pad=R*(KC>1?.09:.13),gap=R*.06,cw=(x1-x0-2*pad-(KC-1)*gap)/KC,ch=(y1-y0-2*pad-(KR-1)*gap)/KR;
   if(cw<4||ch<4)return;
   keyLay={x0,y0,pad,gap,cw,ch};
-  for(let i=0;i<NK;i++){
+  for(let i=0;i<KC*KR;i++){
     const q=i%KC,r=Math.floor(i/KC),kx=x0+pad+q*(cw+gap),ky=y0+pad+r*(ch+gap),m=Math.min(cw,ch);
     /* 얼음틀 칸: 안쪽으로 파인 홈 */
     rrect(kx,ky,cw,ch,m*.16);
