@@ -346,9 +346,11 @@ function reset(){
   pts=[];let mx=0,my=0;
   for(let i=0;i<N;i++){const t=TOP+i*2*Math.PI/N,r=R*skin.shape(t);pts.push({ox:Math.cos(t)*r,oy:Math.sin(t)*r});mx+=pts[i].ox;my+=pts[i].oy}
   mx/=N;my/=N;A0=0;
-  pts.forEach(p=>{p.ox-=mx;p.oy-=my;p.x=W/2+p.ox;p.y=H*.38+p.oy;p.vx=0;p.vy=0;p.dx=0;p.dy=0;p.w=0;p.gx=0;p.gy=0});
+  let by=0;for(const p of pts)by=Math.max(by,p.oy-my);
+  const y0=H-14-by-.5; /* 떨어지지 않고 바닥에서 바로 시작해요 */
+  pts.forEach(p=>{p.ox-=mx;p.oy-=my;p.x=W/2+p.ox;p.y=y0+p.oy;p.vx=0;p.vy=0;p.dx=0;p.dy=0;p.w=0;p.gx=0;p.gy=0});
   for(let i=0;i<N;i++){const p=pts[i],q=pts[(i+1)%N];A0+=p.ox*q.oy-q.ox*p.oy}
-  A0/=2;cx=W/2;cy=H*.38;ang=0;grab=false;held=null;cracks=[];flakes=[];
+  A0/=2;cx=W/2;cy=y0;ang=0;grab=false;held=null;cracks=[];flakes=[];
   keyPtr.clear();keyHold.fill(0);keyP.fill(0);keyLay=null;ice.forEach(j=>{j.img=null;j.key=''});
   if(skin.wax&&ac)loadReal(ac,skin.grain||'wax'); /* 왁뿌볼·돌크런치를 고르면 녹음 소리를 미리 불러와요 */
   makeStones();
