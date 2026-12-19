@@ -499,60 +499,72 @@ const ice=Array.from({length:NK},()=>({x:0,y:0,vx:0,vy:0,img:null,key:''}));
 function makeIce(i,w,h){
   const d=Math.min(2,window.devicePixelRatio||1),c=document.createElement('canvas');c.width=Math.ceil(w*d);c.height=Math.ceil(h*d);
   const g=c.getContext('2d');g.scale(d,d);const r=rng(9173+i*7919),m=Math.min(w,h);
-  const rd=[0,1,2,3].map(()=>m*(.17+.08*r()));
+  const rd=[0,1,2,3].map(()=>m*(.2+.07*r()));
   const path=(x,y,W,H,k)=>{const q=rd.map(v=>v*k);g.beginPath();g.moveTo(x+q[0],y);g.lineTo(x+W-q[1],y);g.quadraticCurveTo(x+W,y,x+W,y+q[1]);g.lineTo(x+W,y+H-q[2]);
     g.quadraticCurveTo(x+W,y+H,x+W-q[2],y+H);g.lineTo(x+q[3],y+H);g.quadraticCurveTo(x,y+H,x,y+H-q[3]);g.lineTo(x,y+q[0]);g.quadraticCurveTo(x,y,x+q[0],y);g.closePath()};
-  const sideH=h*.26,faceH=h-sideH*.55;
-  /* 몸통: 투명한 은빛 */
-  path(0,0,w,h,1);const bg=g.createLinearGradient(0,0,0,h);bg.addColorStop(0,'rgba(236,240,245,.62)');bg.addColorStop(.75,'rgba(214,222,232,.5)');bg.addColorStop(1,'rgba(185,196,212,.62)');
-  g.fillStyle=bg;g.fill();
+  const sideH=h*.26,sy=h-sideH;
+  /* 1) 몸통: 아주 맑은 얼음. 뒤(얼음틀)가 비치도록 옅게 */
+  path(0,0,w,h,1);const bg=g.createLinearGradient(0,0,0,h);
+  bg.addColorStop(0,'rgba(240,244,248,.5)');bg.addColorStop(.7,'rgba(226,232,240,.38)');bg.addColorStop(1,'rgba(200,210,222,.5)');g.fillStyle=bg;g.fill();
   g.save();path(0,0,w,h,1);g.clip();
-  /* 아래 옆면: 맑은 유리띠와 세로 굴절 줄 */
-  const sy=h-sideH;const sg=g.createLinearGradient(0,sy,0,h);sg.addColorStop(0,'rgba(150,162,180,.35)');sg.addColorStop(.4,'rgba(240,244,248,.55)');sg.addColorStop(1,'rgba(170,182,200,.5)');
+  /* 2) 아래 옆면: 맑은 유리. 세로로 꺾인 빛줄기 */
+  const sg=g.createLinearGradient(0,sy,0,h);sg.addColorStop(0,'rgba(175,186,200,.3)');sg.addColorStop(.35,'rgba(250,252,255,.55)');sg.addColorStop(.8,'rgba(225,232,240,.35)');sg.addColorStop(1,'rgba(160,172,190,.55)');
   g.fillStyle=sg;g.fillRect(0,sy,w,sideH);
-  for(let k=0;k<10;k++){const x=w*(.06+.88*r());g.strokeStyle='rgba(255,255,255,'+(.25+.35*r())+')';g.lineWidth=.6+r()*1.2;g.beginPath();g.moveTo(x,sy+sideH*.15);g.lineTo(x+(r()-.5)*3,h-2);g.stroke()}
-  /* 윗면 */
-  const fx=w*.05,fy=h*.03,fw=w*.9,fh=faceH-h*.06;
-  g.save();path(fx,fy,fw,fh,.85);g.clip();
-  const fg=g.createLinearGradient(fx,fy,fx+fw,fy+fh);fg.addColorStop(0,'rgba(250,252,255,.35)');fg.addColorStop(1,'rgba(205,214,228,.3)');g.fillStyle=fg;g.fillRect(fx,fy,fw,fh);
-  /* 깃털처럼 뿌연 결: 가운데서 바깥으로 퍼지는 짧은 하얀 가닥 수백 개 */
-  const ccx=fx+fw*(.45+.1*r()),ccy=fy+fh*(.45+.1*r()),cr=Math.min(fw,fh)*(.36+.06*r());
-  const glow=g.createRadialGradient(ccx,ccy,0,ccx,ccy,cr*1.15);glow.addColorStop(0,'rgba(255,255,255,.92)');glow.addColorStop(.55,'rgba(255,255,255,.55)');glow.addColorStop(1,'rgba(255,255,255,0)');
-  g.fillStyle=glow;g.fillRect(fx,fy,fw,fh);
+  for(let k=0;k<14;k++){const x=w*(.05+.9*r());g.strokeStyle='rgba(255,255,255,'+(.2+.45*r())+')';g.lineWidth=.5+r()*1.4;g.beginPath();g.moveTo(x,sy+sideH*.1);g.lineTo(x+(r()-.5)*4,h-1);g.stroke()}
+  /* 3) 윗면 */
+  const fx=w*.07,fy=h*.05,fw=w*.86,fh=sy-h*.03;
+  g.save();path(fx,fy,fw,fh,.8);g.clip();
+  /* 4) 크고 빽빽한 하얀 속: 둥글지 않고 구름처럼 울퉁불퉁하게, 여러 덩어리를 겹쳐요 */
+  const ccx=fx+fw*(.47+.06*(r()-.5)),ccy=fy+fh*(.48+.06*(r()-.5)),cr=Math.min(fw,fh)*.46;
+  for(let k=0;k<6;k++){
+    const a=r()*6.283,o=cr*.35*r(),x=ccx+Math.cos(a)*o,y=ccy+Math.sin(a)*o,rr=cr*(.55+.35*r());
+    const gl=g.createRadialGradient(x,y,0,x,y,rr);gl.addColorStop(0,'rgba(255,255,255,.62)');gl.addColorStop(.6,'rgba(255,255,255,.3)');gl.addColorStop(1,'rgba(255,255,255,0)');
+    g.fillStyle=gl;g.fillRect(fx,fy,fw,fh);
+  }
+  /* 5) 서리 결: 길고 가는 하얀 섬유 가닥이 사방으로 얽혀요 */
   g.lineCap='round';
-  const n=Math.round(220+m*3.2);
+  const n=Math.round(420+m*6);
   for(let k=0;k<n;k++){
-    const a=r()*6.283,rr=cr*Math.pow(r(),.7)*1.05,x=ccx+Math.cos(a)*rr,y=ccy+Math.sin(a)*rr*.9;
-    const dir=a+(r()-.5)*2.2,len=m*(.025+.09*r())*(1-rr/cr*.4);
-    g.strokeStyle='rgba(255,255,255,'+(.1+.32*r()*(1-rr/(cr*1.1)))+')';g.lineWidth=.4+r()*1.1;
-    g.beginPath();g.moveTo(x,y);g.quadraticCurveTo(x+Math.cos(dir+.4)*len*.5,y+Math.sin(dir+.4)*len*.5,x+Math.cos(dir)*len,y+Math.sin(dir)*len);g.stroke();
+    const a=r()*6.283,rr=cr*Math.pow(r(),.55)*1.1,x=ccx+Math.cos(a)*rr,y=ccy+Math.sin(a)*rr*.92;
+    const edge=Math.min(1,rr/(cr*1.1)),dir=a+(r()-.5)*2.6,len=m*(.03+.13*r())*(1-edge*.5);
+    g.strokeStyle='rgba(255,255,255,'+((.08+.3*r())*(1-edge*.7))+')';g.lineWidth=.35+r()*1.1;
+    g.beginPath();g.moveTo(x,y);const bend=(r()-.5)*1.2;
+    g.quadraticCurveTo(x+Math.cos(dir+bend)*len*.5,y+Math.sin(dir+bend)*len*.5,x+Math.cos(dir)*len,y+Math.sin(dir)*len);g.stroke();
   }
-  /* 긴 금: 얇은 하얀 선 + 옆에 흐린 회색 그림자 */
-  for(let k=0;k<3+(r()*2|0);k++){
-    let x=fx+fw*r(),y=fy+fh*r(),a=r()*6.283;const pts_=[[x,y]];
-    for(let t=0;t<5;t++){a+=(r()-.5)*.8;x+=Math.cos(a)*m*.09;y+=Math.sin(a)*m*.09;pts_.push([x,y])}
-    for(const[col,lw,o]of[['rgba(110,120,138,.22)',1.4,1],['rgba(255,255,255,.7)',.9,0]]){
-      g.strokeStyle=col;g.lineWidth=lw;g.beginPath();g.moveTo(pts_[0][0]+o,pts_[0][1]+o);for(const q of pts_.slice(1))g.lineTo(q[0]+o,q[1]+o);g.stroke()}
+  /* 가운데 가장 하얀 곳 */
+  const core=g.createRadialGradient(ccx,ccy,0,ccx,ccy,cr*.55);core.addColorStop(0,'rgba(255,255,255,.75)');core.addColorStop(1,'rgba(255,255,255,0)');
+  g.fillStyle=core;g.fillRect(fx,fy,fw,fh);
+  /* 6) 금: 하얗고 투명한 실금이 가장자리까지 길게, 가끔 갈라져요 */
+  for(let k=0;k<2+(r()*2|0);k++){
+    let x=fx+fw*(r()<.5?.05+.2*r():.75+.2*r()),y=fy+fh*r(),a=Math.atan2(ccy-y,ccx-x)+(r()-.5)*1.2;const pts_=[[x,y]];
+    for(let t=0;t<9;t++){a+=(r()-.5)*.55;x+=Math.cos(a)*m*.075;y+=Math.sin(a)*m*.075;pts_.push([x,y])}
+    const line=(col,lw,o)=>{g.strokeStyle=col;g.lineWidth=lw;g.beginPath();g.moveTo(pts_[0][0]+o,pts_[0][1]+o);for(const q of pts_.slice(1))g.lineTo(q[0]+o,q[1]+o);g.stroke()};
+    line('rgba(160,172,188,.14)',1.8,.8);line('rgba(255,255,255,.55)',1.1,0);line('rgba(255,255,255,.9)',.45,0);
+    const bi=2+(r()*5|0),bq=pts_[bi];let bx=bq[0],by=bq[1],ba=a+(r()<.5?1:-1)*(.8+.5*r());
+    g.beginPath();g.moveTo(bx,by);for(let t=0;t<3;t++){ba+=(r()-.5)*.5;bx+=Math.cos(ba)*m*.06;by+=Math.sin(ba)*m*.06;g.lineTo(bx,by)}
+    g.strokeStyle='rgba(255,255,255,.5)';g.lineWidth=.7;g.stroke();
   }
   g.restore();
-  /* 공기 방울: 주로 가장자리 쪽 */
-  for(let k=0;k<7+(r()*5|0);k++){
-    const e=r()<.5,x=e?fx+fw*(r()<.5?.08+.1*r():.82+.1*r()):fx+fw*r(),y=e?fy+fh*r():fy+fh*(r()<.5?.08+.1*r():.8+.12*r()),br=m*(.008+.02*r());
-    g.beginPath();g.arc(x,y,br,0,6.283);g.fillStyle='rgba(255,255,255,.55)';g.fill();g.lineWidth=.7;g.strokeStyle='rgba(105,115,132,.55)';g.stroke();
-    g.fillStyle='#fff';g.beginPath();g.arc(x-br*.35,y-br*.35,br*.35,0,6.283);g.fill();
+  /* 7) 작은 공기 방울: 가장자리 근처에 몇 개 */
+  for(let k=0;k<4+(r()*5|0);k++){
+    const side=r(),x=side<.5?fx+fw*(r()<.5?.06+.08*r():.86+.08*r()):fx+fw*(.1+.8*r()),y=side<.5?fy+fh*(.1+.8*r()):fy+fh*(r()<.5?.06+.08*r():.84+.1*r()),br=m*(.007+.014*r());
+    g.beginPath();g.arc(x,y,br,0,6.283);g.fillStyle='rgba(255,255,255,.45)';g.fill();g.lineWidth=.6;g.strokeStyle='rgba(130,140,158,.5)';g.stroke();
+    g.fillStyle='#fff';g.beginPath();g.arc(x-br*.35,y-br*.35,br*.4,0,6.283);g.fill();
   }
-  /* 두꺼운 유리 테두리: 밝은 안쪽 띠, 회색 굴절선 */
-  g.lineWidth=m*.1;g.strokeStyle='rgba(255,255,255,.4)';path(0,0,w,h,1);g.stroke();
-  g.lineWidth=Math.max(1,m*.012);g.strokeStyle='rgba(115,126,145,.45)';path(fx,fy,fw,fh,.85);g.stroke();
-  g.lineWidth=Math.max(1,m*.01);g.strokeStyle='rgba(255,255,255,.75)';path(fx+1.5,fy+1.5,fw-3,fh-3,.85);g.stroke();
-  g.strokeStyle='rgba(120,132,150,.35)';g.lineWidth=1;g.beginPath();g.moveTo(rd[3],sy);g.lineTo(w-rd[2],sy);g.stroke();
+  /* 8) 두꺼운 유리 테두리: 바깥은 맑고, 윗면 경계는 밝은 선 + 옅은 회색 굴절선 */
+  g.lineWidth=m*.12;g.strokeStyle='rgba(255,255,255,.28)';path(0,0,w,h,1);g.stroke();
+  g.lineWidth=Math.max(1,m*.011);g.strokeStyle='rgba(140,150,168,.4)';path(fx,fy,fw,fh,.8);g.stroke();
+  g.lineWidth=Math.max(1,m*.016);g.strokeStyle='rgba(255,255,255,.85)';path(fx+1.6,fy+1.6,fw-3.2,fh-3.2,.8);g.stroke();
+  g.strokeStyle='rgba(255,255,255,.7)';g.lineWidth=Math.max(1,m*.012);g.beginPath();g.moveTo(rd[3]*.8,sy+1);g.lineTo(w-rd[2]*.8,sy+1);g.stroke();
+  g.strokeStyle='rgba(140,150,168,.35)';g.lineWidth=1;g.beginPath();g.moveTo(rd[3]*.8,sy+2.5);g.lineTo(w-rd[2]*.8,sy+2.5);g.stroke();
   g.restore();
-  /* 바깥 윤곽과 반사광 */
-  path(0,0,w,h,1);g.lineWidth=Math.max(1,m*.014);g.strokeStyle='rgba(105,116,135,.6)';g.stroke();
-  g.lineCap='round';g.strokeStyle='rgba(255,255,255,.95)';g.lineWidth=Math.max(1.4,m*.035);
-  g.beginPath();g.moveTo(rd[0]*.9,m*.045);g.lineTo(w*.6,m*.045);g.stroke();
-  g.lineWidth=Math.max(1.1,m*.025);g.beginPath();g.moveTo(m*.045,rd[0]+m*.03);g.lineTo(m*.045,h*.5);g.stroke();
-  g.fillStyle='#fff';g.beginPath();g.arc(rd[0]*.7,rd[0]*.7,Math.max(1.2,m*.028),0,6.283);g.fill();
+  /* 9) 바깥 윤곽과 반짝임 */
+  path(0,0,w,h,1);g.lineWidth=Math.max(1,m*.013);g.strokeStyle='rgba(125,136,155,.55)';g.stroke();
+  g.lineCap='round';g.strokeStyle='rgba(255,255,255,.95)';g.lineWidth=Math.max(1.4,m*.03);
+  g.beginPath();g.moveTo(rd[0]*.85,m*.04);g.lineTo(w-rd[1]*.85,m*.04);g.stroke();
+  g.lineWidth=Math.max(1.1,m*.024);g.beginPath();g.moveTo(m*.04,rd[0]*.9);g.lineTo(m*.04,sy-rd[3]*.3);g.stroke();
+  g.globalAlpha=.6;g.beginPath();g.moveTo(w-m*.04,rd[1]*.9);g.lineTo(w-m*.04,sy*.7);g.stroke();g.globalAlpha=1;
+  g.fillStyle='#fff';for(const[x,y]of[[rd[0]*.62,rd[0]*.62],[w-rd[1]*.62,rd[1]*.62]]){g.beginPath();g.arc(x,y,Math.max(1.2,m*.026),0,6.283);g.fill()}
   return c;
 }
 /* 얼음만 눌려요: 손가락마다 어느 얼음을 누르는지 기억하고(여러 손가락 가능), 눌린 정도(keyP)를 부드럽게 바꿔요 */
