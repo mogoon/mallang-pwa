@@ -43,7 +43,7 @@ h1{font-family:var(--display);font-weight:400;font-size:26px;margin:0;letter-spa
 .gauge{flex:1 1 140px;height:14px;background:var(--panel);border:1.5px solid var(--line);border-radius:999px;overflow:hidden;min-width:120px}
 .gauge i{display:block;height:100%;width:0;background:var(--accent);border-radius:999px;transition:width .15s}
 .count{font-size:15px;color:var(--soft);font-variant-numeric:tabular-nums;white-space:nowrap}
-#snd,#share{background:var(--panel);border:1.5px solid var(--line);border-radius:999px;padding:5px 12px;font-size:14px}
+#snd,#share,#updbtn{background:var(--panel);border:1.5px solid var(--line);border-radius:999px;padding:5px 12px;font-size:14px}
 </style>
 <header>
   <h1>말랑이 꾹꾹</h1>
@@ -52,6 +52,7 @@ h1{font-family:var(--display);font-weight:400;font-size:26px;margin:0;letter-spa
   <span class="count">말랑 <b id="count">0</b>번</span>
   <button id="snd" type="button" aria-pressed="false">소리 켜기</button>
   <button id="share" type="button" aria-haspopup="dialog">친구에게 공유</button>
+  <button id="updbtn" type="button">업데이트</button>
 </header>
 
 <style>
@@ -774,6 +775,10 @@ fit();ui();chips();requestAnimationFrame(loop);
 /* 버전 표시와 업데이트 알림 */
 #ver{background:none;border:0;padding:2px 4px;font-size:12px;color:var(--soft);font-variant-numeric:tabular-nums;align-self:flex-end;margin-left:-10px}
 #ver:empty{display:none}
+#updbtn{position:relative}
+#updbtn.new{background:var(--accent);color:#fff;border-color:var(--accent)}
+#updbtn.new::after{content:'';position:absolute;top:-3px;right:-3px;width:10px;height:10px;border-radius:50%;background:#ff4d5e;border:2px solid var(--bg)}
+#updbtn:disabled{opacity:.6}
 #upd{position:fixed;left:50%;bottom:calc(78px + env(safe-area-inset-bottom));transform:translate(-50%,20px);opacity:0;pointer-events:none;transition:opacity .3s,transform .3s;
  display:flex;align-items:center;gap:10px;background:var(--panel);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border:1.5px solid var(--accent);border-radius:18px;padding:9px 10px 9px 16px;
  box-shadow:0 6px 20px #0002;max-width:calc(100% - 24px);font-size:14px;z-index:10}
@@ -862,7 +867,25 @@ fit();ui();chips();requestAnimationFrame(loop);
     upd.querySelector('.go').onclick=function(){this.disabled=true;this.textContent='바꾸는 중…';
       try{sessionStorage.setItem('mallang-updated','1')}catch(e){}w.postMessage({type:'update'})};
   })}
-  function watch(w){w.addEventListener('statechange',function(){if(w.state==='installed'&&sw.controller)offer(w)})}
+  var ub=document.getElementById('updbtn');
+  function apply(w){ub.disabled=true;ub.textContent='바꾸는 중…';show('<div><b>업데이트하는 중…</b></div>');
+    try{sessionStorage.setItem('mallang-updated','1')}catch(e){}w.postMessage({type:'update'})}
+  function watch(w){w.addEventListener('statechange',function(){if(w.state==='installed'&&sw.controller){ub.classList.add('new');ub.textContent='업데이트 ●';offer(w)}})}
+  // 위쪽 [업데이트] 버튼: 새 버전을 찾아서 있으면 바로 바꿔요.
+  ub.addEventListener('click',function(){
+    if(!navigator.onLine){show('<div><b>인터넷에 연결되면 업데이트할 수 있어요</b></div>',2500);return}
+    if(!reg){location.reload();return}
+    if(reg.waiting){apply(reg.waiting);return}
+    ub.disabled=true;ub.textContent='확인 중…';show('<div><b>새 버전 찾는 중…</b></div>');
+    var done=function(){ub.disabled=false;ub.textContent='업데이트'};
+    reg.update().then(function(){
+      var w=reg.installing||reg.waiting;
+      if(!w){done();show('<div><b>지금이 최신 버전이에요</b><span>'+ver.textContent+'</span></div>',2500);return}
+      if(w.state==='installed'){apply(w);return}
+      show('<div><b>새 버전 받는 중…</b></div>');
+      w.addEventListener('statechange',function(){if(w.state==='installed')apply(w);else if(w.state==='redundant'){done();show('<div><b>업데이트에 실패했어요. 다시 눌러 주세요</b></div>',2500)}});
+    }).catch(function(){done();show('<div><b>인터넷에 연결되면 업데이트할 수 있어요</b></div>',2500)});
+  });
 
   var hadCtl=!!sw.controller;
   // 처음 설치할 때는 새로고침하지 않고, 업데이트로 바뀔 때만 새로고침합니다.
@@ -870,7 +893,7 @@ fit();ui();chips();requestAnimationFrame(loop);
   window.addEventListener('load',function(){
     sw.register('sw.js',{updateViaCache:'none'}).then(function(r){
       reg=r;mine();
-      if(r.waiting&&sw.controller)offer(r.waiting);
+      if(r.waiting&&sw.controller){ub.classList.add('new');ub.textContent='업데이트 ●';offer(r.waiting)}
       if(r.installing)watch(r.installing);
       r.addEventListener('updatefound',function(){watch(r.installing)});
       try{if(sessionStorage.getItem('mallang-updated')){sessionStorage.removeItem('mallang-updated');
