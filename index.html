@@ -516,8 +516,9 @@ function rng(seed){let a=seed>>>0;return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^
 const manduR=t=>{const c=Math.cos(t),s_=Math.sin(t),e=s_>0?4:2.2;return 1/Math.pow(Math.pow(Math.abs(c/1.22),e)+Math.pow(Math.abs(s_/.82),e),1/e)
   +.035*Math.cos(18*t)*Math.exp(-Math.pow(ad(t,TOP)/.75,2))};
 /* 대나무 찜통 + 왕만두 하나 (사진처럼) */
-const MANDUPIC=new Image();MANDUPIC.src='icons/mandu.png'; /* 보내 준 사진에서 오려낸 찜통+만두 */
-const photoOK=()=>skin.steamer&&MANDUPIC.complete&&MANDUPIC.naturalWidth>0;
+/* 보내 준 사진에서 오려낸 세 겹: 찜통, 만두, 앞쪽 테두리 */
+const MANDUPIC=['base','bun','front'].map(n=>{const im=new Image();im.src='icons/mandu_'+n+'.png';return im});
+const photoOK=()=>skin.steamer&&MANDUPIC.every(im=>im.complete&&im.naturalWidth>0);
 function drawSteamer(){
   keyLay={x0:-R*1.05,y0:-R*1.05,pad:0,gap:0,cw:R*2.1,ch:R*2.1};
   const kp=keyP[0],rx=R,ry=R*.7,ry0=-R*.3,y1=R;
@@ -791,9 +792,12 @@ function draw(now){
   if(skin.speck){ctx.fillStyle='rgba(70,64,60,.4)';for(let j=0;j<9;j++){const t=j*2.4+.5,rr=R*(.35+.07*(j%6));ctx.beginPath();ctx.arc(Math.cos(t)*rr,Math.sin(t)*rr*.9+R*.25,R*(.03+.012*(j%3)),0,6.283);ctx.fill()}}
   ctx.restore();
   if(photo){ /* 사진 그대로 그리고, 누르면 말랑하게 납작해져요 */
-    const kp=keyP[0],k=2*R/368;ctx.save();ctx.translate(cx,cy);ctx.rotate(ang);
-    ctx.translate(0,R);ctx.scale(1+.07*kp,1-.12*kp);ctx.translate(0,-R);
-    ctx.drawImage(MANDUPIC,-190*k,-192*k,422*k,385*k);ctx.restore();
+    const kp=keyP[0],k=2*R/368,X=-190*k,Y=-192*k,Wd=422*k,Hd=385*k;ctx.save();ctx.translate(cx,cy);ctx.rotate(ang);
+    ctx.drawImage(MANDUPIC[0],X,Y,Wd,Hd); /* 찜통은 그대로 */
+    ctx.save();const ax=X+190*k,ay=Y+238*k;ctx.translate(ax,ay);ctx.scale(1+.08*kp,1-.2*kp);ctx.translate(-ax,-ay); /* 만두만 납작하게 */
+    ctx.drawImage(MANDUPIC[1],X,Y,Wd,Hd);ctx.restore();
+    ctx.drawImage(MANDUPIC[2],X,Y,Wd,Hd); /* 앞쪽 테두리가 만두 아랫부분을 가려요 */
+    ctx.restore();
   }else{
   bodyPath();ctx.lineWidth=3;ctx.lineJoin='round';ctx.strokeStyle=skin.line;ctx.stroke();
   }
