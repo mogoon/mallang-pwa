@@ -92,7 +92,7 @@ const SKINS=[
   shape:t=>1+.09*Math.cos(2*t+.6)+.06*Math.cos(3*t+1.9)+.035*Math.cos(5*t+.4)},
  {id:'wax',name:'왁뿌볼',lv:1,stops:[[0,'#f6ffe6'],[.5,'#cdf29c'],[1,'#8ccf63']],line:'#5d9e45',shape:t=>1,wax:true,
   words:['바삭','뽀각','와사삭','뿌직','빠각','바스락']},
- {id:'rockcrunch',name:'돌크런치',lv:1,stops:[[0,'#e6e3de'],[.6,'#b3aea8'],[1,'#8a857f']],line:'#5b5753',speck:true,wax:true,matte:true,grain:'rock',
+ {id:'rockcrunch',name:'돌크런치',lv:1,stops:[[0,'#55545a'],[.6,'#2c2b2f'],[1,'#151417']],line:'#050505',faceCol:'#f4eef2',speckCol:'rgba(200,195,205,.35)',speck:true,wax:true,matte:true,grain:'rock',
   noFlake:true,noCrack:true,shade:'40,36,33',shape:t=>1+.07*Math.cos(2*t+1.1)+.05*Math.cos(3*t+.3)+.03*Math.cos(6*t+2.2),
   words:['와그작','오도독','빠드득','으적','와작','뽀드득']},
  {id:'icecap',name:'얼음키캡',lv:1,stops:[[0,'#e6f3fc'],[1,'#bcdaf1']],line:'#9cc4e4',keycap:true,noFace:true,wax:true,matte:true,noCrack:true,noFlake:true,grain:'ice',
@@ -789,7 +789,7 @@ function draw(now){
     const fg=ctx.createRadialGradient(0,R*.32,0,0,R*.32,R*.6);fg.addColorStop(0,'rgba(215,180,140,.22)');fg.addColorStop(1,'rgba(215,180,140,0)');
     ctx.fillStyle=fg;ctx.beginPath();ctx.ellipse(0,R*.32,R*.75,R*.4,0,0,6.283);ctx.fill();
   }
-  if(skin.speck){ctx.fillStyle='rgba(70,64,60,.4)';for(let j=0;j<9;j++){const t=j*2.4+.5,rr=R*(.35+.07*(j%6));ctx.beginPath();ctx.arc(Math.cos(t)*rr,Math.sin(t)*rr*.9+R*.25,R*(.03+.012*(j%3)),0,6.283);ctx.fill()}}
+  if(skin.speck){ctx.fillStyle=skin.speckCol||'rgba(70,64,60,.4)';for(let j=0;j<9;j++){const t=j*2.4+.5,rr=R*(.35+.07*(j%6));ctx.beginPath();ctx.arc(Math.cos(t)*rr,Math.sin(t)*rr*.9+R*.25,R*(.03+.012*(j%3)),0,6.283);ctx.fill()}}
   ctx.restore();
   if(photo){ /* 사진 그대로 그리고, 누르면 말랑하게 납작해져요 */
     const kp=keyP[0],k=2*R/368,X=-190*k,Y=-192*k,Wd=422*k,Hd=385*k;ctx.save();ctx.translate(cx,cy);ctx.rotate(ang);
@@ -808,7 +808,7 @@ function draw(now){
   const sq=deform>.1,blink=(now%3400)<130,fy=skin.id==='pudding'?R*.12:0;
   ctx.fillStyle='rgba(255,120,150,.42)';
   ctx.beginPath();ctx.ellipse(-R*.5,R*.14+fy,R*.13,R*.08,0,0,6.283);ctx.ellipse(R*.5,R*.14+fy,R*.13,R*.08,0,0,6.283);ctx.fill();
-  ctx.strokeStyle='#4a3540';ctx.fillStyle='#4a3540';ctx.lineWidth=Math.max(2.5,R*.04);ctx.lineCap='round';ctx.lineJoin='round';
+  ctx.strokeStyle=ctx.fillStyle=skin.faceCol||'#4a3540';ctx.lineWidth=Math.max(2.5,R*.04);ctx.lineCap='round';ctx.lineJoin='round';
   const ex=R*.3,ey=-R*.06+fy,er=R*.075;
   if(sq){ctx.beginPath();ctx.moveTo(-ex-er,ey-er);ctx.lineTo(-ex+er,ey);ctx.lineTo(-ex-er,ey+er);ctx.moveTo(ex+er,ey-er);ctx.lineTo(ex-er,ey);ctx.lineTo(ex+er,ey+er);ctx.stroke()}
   else if(blink){ctx.beginPath();ctx.moveTo(-ex-er,ey);ctx.lineTo(-ex+er,ey);ctx.moveTo(ex-er,ey);ctx.lineTo(ex+er,ey);ctx.stroke()}
