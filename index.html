@@ -495,6 +495,8 @@ function scoreTick(now){
    결을 수백 가닥 그려야 해서, 얼음마다 한 번만 따로 그려 두고(img) 매 화면엔 그 그림을 붙여요. */
 function rng(seed){let a=seed>>>0;return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 const KC=3,KR=2,NK=KC*KR; /* 얼음 칸: 가로 3, 세로 2 */
+/* 사진 속 진짜 얼음 6개 */
+const ICEPIC=Array.from({length:6},(_,n)=>{const im=new Image();im.src='icons/ice'+(n+1)+'.jpg';return im});
 const ice=Array.from({length:NK},()=>({x:0,y:0,vx:0,vy:0,img:null,key:''}));
 function makeIce(i,w,h){
   const d=Math.min(2,window.devicePixelRatio||1),c=document.createElement('canvas');c.width=Math.ceil(w*d);c.height=Math.ceil(h*d);
@@ -616,7 +618,10 @@ function drawKeycaps(now){
     const bw=Math.round(cw*.96),bh=Math.round(ch*1.02),key=bw+'x'+bh;
     if(j.key!==key&&(!j.img||Math.abs(j.img._w-bw)>4||Math.abs(j.img._h-bh)>4)){j.img=makeIce(i,bw,bh);j.img._w=bw;j.img._h=bh;j.key=key}
     ctx.fillStyle='rgba(60,80,150,.2)';ctx.beginPath();ctx.ellipse(ix+iw/2,iy+ih*.98,iw*.42,ih*.06,0,0,6.283);ctx.fill();
-    ctx.drawImage(j.img,ix,iy,iw,ih);
+    const pic=ICEPIC[i%6];
+    if(pic.complete&&pic.naturalWidth){ctx.save();rrect(ix,iy,iw,ih,m*.2);ctx.clip();ctx.drawImage(pic,ix,iy,iw,ih);ctx.restore();
+      rrect(ix,iy,iw,ih,m*.2);ctx.lineWidth=Math.max(1,m*.012);ctx.strokeStyle='rgba(120,135,160,.45)';ctx.stroke()}
+    else ctx.drawImage(j.img,ix,iy,iw,ih);
     if(kp>.01){rrect(ix+iw*.1,iy+ih*.08,iw*.8,ih*.7,m*.15);ctx.fillStyle='rgba(255,255,255,'+(.18*kp)+')';ctx.fill()} /* 누르면 속이 더 하얘져요 */
   }
 }
