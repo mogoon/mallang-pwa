@@ -94,8 +94,8 @@ const SKINS=[
  {id:'rockcrunch',name:'돌크런치',lv:1,stops:[[0,'#e6e3de'],[.6,'#b3aea8'],[1,'#8a857f']],line:'#5b5753',speck:true,wax:true,matte:true,grain:'rock',
   noFlake:true,noCrack:true,shade:'40,36,33',shape:t=>1+.07*Math.cos(2*t+1.1)+.05*Math.cos(3*t+.3)+.03*Math.cos(6*t+2.2),
   words:['와그작','오도독','빠드득','으적','와작','뽀드득']},
- {id:'icecap',name:'얼음키캡',lv:1,stops:[[0,'#d3defd'],[1,'#a9bbf2']],line:'#8a9fe0',keycap:true,noFace:true,wax:true,matte:true,noCrack:true,noFlake:true,grain:'ice',
-  shape:t=>.98/Math.pow(Math.pow(Math.abs(Math.cos(t)),7)+Math.pow(Math.abs(Math.sin(t)),7),1/7),
+ {id:'icecap',name:'얼음키캡',lv:1,stops:[[0,'#e6f3fc'],[1,'#bcdaf1']],line:'#9cc4e4',keycap:true,noFace:true,wax:true,matte:true,noCrack:true,noFlake:true,grain:'ice',
+  shape:t=>1/Math.pow(Math.pow(Math.abs(Math.cos(t)/1.32),7)+Math.pow(Math.abs(Math.sin(t)/.86),7),1/7), /* 가로로 넓은 얼음틀(3×2) */
   words:['딸깍','꽁꽁','사각','차가워','뽀득','얼음']},
  {id:'peach',name:'복숭아',lv:2,stops:[[0,'#ffe0d6'],[1,'#ff97a4']],line:'#dd6577',shape:t=>1+bump(t,TOP,.35,.2),leaf:true},
  {id:'pudding',name:'푸딩',lv:3,stops:[[0,'#a85f1c'],[.24,'#c47a2a'],[.3,'#ffe28a'],[1,'#ffc94f']],line:'#b07a1c',
@@ -494,14 +494,15 @@ function scoreTick(now){
 /* 진짜 얼음: 투명한 은빛 얼음 속에 하얀 깃털 같은 뿌연 결이 퍼져 있어요.
    결을 수백 가닥 그려야 해서, 얼음마다 한 번만 따로 그려 두고(img) 매 화면엔 그 그림을 붙여요. */
 function rng(seed){let a=seed>>>0;return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
-const ice=[0,1,2,3].map(()=>({x:0,y:0,vx:0,vy:0,img:null,key:''}));
+const KC=3,KR=2,NK=KC*KR; /* 얼음 칸: 가로 3, 세로 2 */
+const ice=Array.from({length:NK},()=>({x:0,y:0,vx:0,vy:0,img:null,key:''}));
 function makeIce(i,w,h){
   const d=Math.min(2,window.devicePixelRatio||1),c=document.createElement('canvas');c.width=Math.ceil(w*d);c.height=Math.ceil(h*d);
   const g=c.getContext('2d');g.scale(d,d);const r=rng(9173+i*7919),m=Math.min(w,h);
   const rd=[0,1,2,3].map(()=>m*(.17+.08*r()));
   const path=(x,y,W,H,k)=>{const q=rd.map(v=>v*k);g.beginPath();g.moveTo(x+q[0],y);g.lineTo(x+W-q[1],y);g.quadraticCurveTo(x+W,y,x+W,y+q[1]);g.lineTo(x+W,y+H-q[2]);
     g.quadraticCurveTo(x+W,y+H,x+W-q[2],y+H);g.lineTo(x+q[3],y+H);g.quadraticCurveTo(x,y+H,x,y+H-q[3]);g.lineTo(x,y+q[0]);g.quadraticCurveTo(x,y,x+q[0],y);g.closePath()};
-  const sideH=h*.2,faceH=h-sideH*.55;
+  const sideH=h*.26,faceH=h-sideH*.55;
   /* 몸통: 투명한 은빛 */
   path(0,0,w,h,1);const bg=g.createLinearGradient(0,0,0,h);bg.addColorStop(0,'rgba(236,240,245,.62)');bg.addColorStop(.75,'rgba(214,222,232,.5)');bg.addColorStop(1,'rgba(185,196,212,.62)');
   g.fillStyle=bg;g.fill();
@@ -555,11 +556,11 @@ function makeIce(i,w,h){
   return c;
 }
 /* 얼음만 눌려요: 손가락마다 어느 얼음을 누르는지 기억하고(여러 손가락 가능), 눌린 정도(keyP)를 부드럽게 바꿔요 */
-const keyHold=[0,0,0,0],keyP=[0,0,0,0],keyPtr=new Map();let keyLay=null;
-function keyRect(i){const L=keyLay,q=i%2,r=i>>1;return{x:L.x0+L.pad+q*(L.cw+L.gap),y:L.y0+L.pad+r*(L.ch+L.gap),w:L.cw,h:L.ch}}
+const keyHold=Array(NK).fill(0),keyP=Array(NK).fill(0),keyPtr=new Map();let keyLay=null;
+function keyRect(i){const L=keyLay,q=i%KC,r=Math.floor(i/KC);return{x:L.x0+L.pad+q*(L.cw+L.gap),y:L.y0+L.pad+r*(L.ch+L.gap),w:L.cw,h:L.ch}}
 function keyAt(px,py){
   if(!keyLay)return -1;const c=Math.cos(ang),sn=Math.sin(ang),dx=px-cx,dy=py-cy,lx=dx*c+dy*sn,ly=-dx*sn+dy*c;
-  for(let i=0;i<4;i++){const k=keyRect(i);if(lx>=k.x&&lx<=k.x+k.w&&ly>=k.y-k.h*.1&&ly<=k.y+k.h)return i}
+  for(let i=0;i<NK;i++){const k=keyRect(i);if(lx>=k.x&&lx<=k.x+k.w&&ly>=k.y-k.h*.1&&ly<=k.y+k.h)return i}
   return -1;
 }
 function keyPress(i){
@@ -571,7 +572,7 @@ function keyPress(i){
 }
 function keyRelease(i){if(i>=0&&keyHold[i]>0){keyHold[i]--;if(!keyHold[i])waxCrackle(120,.35,.04,1)}}
 function keyStep(){
-  for(let i=0;i<4;i++){
+  for(let i=0;i<NK;i++){
     const prev=keyP[i];keyP[i]+=((keyHold[i]?1:0)-keyP[i])*.3;
     const dp=Math.abs(keyP[i]-prev);if(dp>.02&&keyHold[i])waxCrackle(20+dp*900,.25+dp*2,1/60,1); /* 눌려 들어가는 동안 와사삭 */
   }
@@ -585,22 +586,22 @@ function drawKeycaps(now){
   /* 틀 윗테두리 반짝임 */
   ctx.strokeStyle='rgba(255,255,255,.55)';ctx.lineWidth=Math.max(2,R*.035);ctx.lineCap='round';
   ctx.beginPath();ctx.moveTo(x0+R*.25,y0+R*.06);ctx.lineTo(x1-R*.25,y0+R*.06);ctx.stroke();
-  const pad=R*.12,gap=R*.09,cw=(x1-x0-2*pad-gap)/2,ch=(y1-y0-2*pad-gap)/2;
+  const pad=R*.09,gap=R*.06,cw=(x1-x0-2*pad-(KC-1)*gap)/KC,ch=(y1-y0-2*pad-(KR-1)*gap)/KR;
   if(cw<4||ch<4)return;
   keyLay={x0,y0,pad,gap,cw,ch};
-  for(let i=0;i<4;i++){
-    const q=i%2,r=i>>1,kx=x0+pad+q*(cw+gap),ky=y0+pad+r*(ch+gap),m=Math.min(cw,ch);
+  for(let i=0;i<NK;i++){
+    const q=i%KC,r=Math.floor(i/KC),kx=x0+pad+q*(cw+gap),ky=y0+pad+r*(ch+gap),m=Math.min(cw,ch);
     /* 얼음틀 칸: 안쪽으로 파인 홈 */
     rrect(kx,ky,cw,ch,m*.16);
-    const wg=ctx.createLinearGradient(0,ky,0,ky+ch);wg.addColorStop(0,'#8296d8');wg.addColorStop(.35,'#9bafec');wg.addColorStop(1,'#b3c4f6');
-    ctx.fillStyle=wg;ctx.fill();ctx.lineWidth=Math.max(1,R*.012);ctx.strokeStyle='rgba(90,108,190,.35)';ctx.stroke();
+    const wg=ctx.createLinearGradient(0,ky,0,ky+ch);wg.addColorStop(0,'#8fbde0');wg.addColorStop(.35,'#aed2ee');wg.addColorStop(1,'#cbe4f6');
+    ctx.fillStyle=wg;ctx.fill();ctx.lineWidth=Math.max(1,R*.012);ctx.strokeStyle='rgba(80,130,180,.3)';ctx.stroke();
     /* 얼음 키캡: 칸 위로 살짝 솟아 있고, 흔들면 출렁여요 */
     const j=ice[i],lim=m*.05;
     j.vx+=-j.x*.22-lvx*.25;j.vy+=-j.y*.22-lvy*.25;j.vx*=.75;j.vy*=.75;j.x+=j.vx;j.y+=j.vy;
     j.x=Math.max(-lim,Math.min(lim,j.x));j.y=Math.max(-lim,Math.min(lim,j.y));
-    const kp=keyP[i],iw=cw*.9*(1+.05*kp),ih=ch*.98*(1-.16*kp),ix=kx+(cw-iw)/2+j.x,iy=ky-ch*.08+ch*.2*kp+j.y;
+    const kp=keyP[i],iw=cw*.96*(1+.04*kp),ih=ch*1.02*(1-.16*kp),ix=kx+(cw-iw)/2+j.x,iy=ky-ch*.1+ch*.2*kp+j.y;
     /* ---- 진짜 얼음(미리 그려 둔 그림을 붙여요) ---- */
-    const bw=Math.round(cw*.9),bh=Math.round(ch*.98),key=bw+'x'+bh;
+    const bw=Math.round(cw*.96),bh=Math.round(ch*1.02),key=bw+'x'+bh;
     if(j.key!==key&&(!j.img||Math.abs(j.img._w-bw)>4||Math.abs(j.img._h-bh)>4)){j.img=makeIce(i,bw,bh);j.img._w=bw;j.img._h=bh;j.key=key}
     ctx.fillStyle='rgba(60,80,150,.2)';ctx.beginPath();ctx.ellipse(ix+iw/2,iy+ih*.98,iw*.42,ih*.06,0,0,6.283);ctx.fill();
     ctx.drawImage(j.img,ix,iy,iw,ih);
