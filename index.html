@@ -98,6 +98,10 @@ const SKINS=[
  {id:'icecap',name:'얼음키캡',lv:1,stops:[[0,'#e6f3fc'],[1,'#bcdaf1']],line:'#9cc4e4',keycap:true,noFace:true,wax:true,matte:true,noCrack:true,noFlake:true,grain:'ice',
   shape:t=>1/Math.pow(Math.pow(Math.abs(Math.cos(t)/1.32),7)+Math.pow(Math.abs(Math.sin(t)/.86),7),1/7), /* 가로로 넓은 얼음틀(3×2) */
   words:['딸깍','꽁꽁','사각','차가워','뽀득','얼음']},
+ {id:'mandu',name:'만두',lv:1,stops:[[0,'#fffdf7'],[.6,'#f8eedd'],[1,'#ecdcbf']],line:'#c8a978',mandu:true,
+  shape:t=>{const c=Math.cos(t),s_=Math.sin(t),e=s_>0?4:2.2;return 1/Math.pow(Math.pow(Math.abs(c/1.22),e)+Math.pow(Math.abs(s_/.82),e),1/e)
+    +.035*Math.cos(18*t)*Math.exp(-Math.pow(ad(t,TOP)/.75,2))}, /* 반달 모양, 위쪽에 꼬불꼬불 주름 */
+  words:['쫀득','몰캉','촉촉','말랑','쭈욱','만두']},
  {id:'peach',name:'복숭아',lv:2,stops:[[0,'#ffe0d6'],[1,'#ff97a4']],line:'#dd6577',shape:t=>1+bump(t,TOP,.35,.2),leaf:true},
  {id:'pudding',name:'푸딩',lv:3,stops:[[0,'#a85f1c'],[.24,'#c47a2a'],[.3,'#ffe28a'],[1,'#ffc94f']],line:'#b07a1c',
   shape:t=>.95/Math.pow(Math.pow(Math.abs(Math.cos(t)),4)+Math.pow(Math.abs(Math.sin(t)),4),.25)},
@@ -671,6 +675,21 @@ function draw(now){
     }
   }
   if(skin.keycap)drawKeycaps(now);
+  if(skin.mandu){
+    /* 만두 주름: 위 가장자리에서 가운데로 모이는 접힌 자국 */
+    ctx.lineCap='round';
+    for(let k=-4;k<=4;k++){
+      const a=TOP+k*.2,r0=skin.shape(a)*R*.98,x0=Math.cos(a)*r0,y0=Math.sin(a)*r0,x1=x0*.55,y1=-R*.38+Math.abs(k)*R*.05;
+      const cx_=(x0+x1)/2+R*.06,cy_=(y0+y1)/2;
+      ctx.strokeStyle='rgba(185,150,100,.38)';ctx.lineWidth=Math.max(2,R*.035);
+      ctx.beginPath();ctx.moveTo(x0,y0);ctx.quadraticCurveTo(cx_,cy_,x1,y1);ctx.stroke();
+      ctx.strokeStyle='rgba(255,255,255,.7)';ctx.lineWidth=Math.max(1.2,R*.018);
+      ctx.beginPath();ctx.moveTo(x0-R*.03,y0+R*.01);ctx.quadraticCurveTo(cx_-R*.03,cy_,x1-R*.03,y1);ctx.stroke();
+    }
+    /* 속이 살짝 비치는 느낌 */
+    const fg=ctx.createRadialGradient(0,R*.32,0,0,R*.32,R*.6);fg.addColorStop(0,'rgba(215,180,140,.22)');fg.addColorStop(1,'rgba(215,180,140,0)');
+    ctx.fillStyle=fg;ctx.beginPath();ctx.ellipse(0,R*.32,R*.75,R*.4,0,0,6.283);ctx.fill();
+  }
   if(skin.speck){ctx.fillStyle='rgba(70,64,60,.4)';for(let j=0;j<9;j++){const t=j*2.4+.5,rr=R*(.35+.07*(j%6));ctx.beginPath();ctx.arc(Math.cos(t)*rr,Math.sin(t)*rr*.9+R*.25,R*(.03+.012*(j%3)),0,6.283);ctx.fill()}}
   ctx.restore();
   bodyPath();ctx.lineWidth=3;ctx.lineJoin='round';ctx.strokeStyle=skin.line;ctx.stroke();
