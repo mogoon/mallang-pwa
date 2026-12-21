@@ -98,7 +98,7 @@ const SKINS=[
  {id:'icecap',name:'얼음키캡',lv:1,stops:[[0,'#e6f3fc'],[1,'#bcdaf1']],line:'#9cc4e4',keycap:true,noFace:true,wax:true,matte:true,noCrack:true,noFlake:true,grain:'ice',
   shape:t=>1/Math.pow(Math.pow(Math.abs(Math.cos(t)/1.32),7)+Math.pow(Math.abs(Math.sin(t)/.86),7),1/7), /* 가로로 넓은 얼음틀(3×2) */
   words:['딸깍','꽁꽁','사각','차가워','뽀득','얼음']},
- {id:'mandu',name:'만두',lv:1,stops:[[0,'#f7d396'],[1,'#e2aa63']],line:'#c88d4a',keycap:true,keySoft:true,noFace:true,grid:[1,1],steamer:true,ring:true,
+ {id:'mandu',name:'만두키캡',lv:1,stops:[[0,'#f7d396'],[1,'#e2aa63']],line:'#c88d4a',keycap:true,keySoft:true,noFace:true,grid:[1,1],steamer:true,ring:true,
   shape:t=>{ /* 둥근 대나무 찜통: 위는 테두리 타원, 아래는 둥근 몸통 */
     const c=Math.cos(t),s_=Math.sin(t),a=1,b=.7,e0=-.3,A=c*c/(a*a)+s_*s_/(b*b),B=-2*s_*e0/(b*b),C=e0*e0/(b*b)-1,re=(-B+Math.sqrt(B*B-4*A*C))/(2*A);
     const rb=s_>0?1/Math.pow(Math.pow(Math.abs(c),6)+Math.pow(Math.abs(s_),6),1/6):Math.min(1/Math.max(1e-6,Math.abs(c)),.3/Math.max(1e-6,-s_));
