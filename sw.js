@@ -1,8 +1,8 @@
 // 말랑이 꾹꾹 서비스 워커: 한 번 열면 오프라인에서도 실행됩니다.
 // 게임을 고쳐서 다시 올릴 때는 VERSION 숫자를 1 올리고, NOTES에 바뀐 점을 적어 주세요.
 // 설치된 앱은 새 버전을 받으면 "새 버전이 나왔어요" 알림을 띄웁니다.
-const VERSION = 40;
-const NOTES = '오렌지샤베트에서 사각사각 샤베트 소리가 나요 🍊';
+const VERSION = 41;
+const NOTES = '오렌지샤베트 소리가 더 진짜 샤베트 같아졌어요 🍊';
 
 const CACHE = 'mallang-v' + VERSION;
 const CORE = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/qr.svg', 'icons/ice1.jpg', 'icons/ice2.jpg', 'icons/ice3.jpg', 'icons/ice4.jpg', 'icons/ice5.jpg', 'icons/ice6.jpg', 'icons/mandu_base.png', 'icons/mandu_bun.png', 'icons/mandu_front.png', 'sounds/mandu.wav', 'sounds/rockcrunch.wav', 'sounds/waxcrunch.wav', 'sounds/squish.wav', 'sounds/icecrunch.wav'];
